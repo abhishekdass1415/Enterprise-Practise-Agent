@@ -1,0 +1,13 @@
+# Untimed full workflow validation
+
+The owner approved an untimed disposable edit-and-check validation after the VS Code comment-save probe produced no cache. No new measured registration/timer or native/model work was started.
+
+Prepared `.genesis/local/p7/untimed-full-workflow-5615dd91-0cec-414a-af68-85ce3a94462d/workspace` with original public source, new Git index and preserved notes. Replayed only the owner's already-saved source bytes from the closed repeat181 into that diagnostic copy; did not copy its cache or generate a solution. The pinned Python/checker ran with the exact -I -S -B command and approved isolated environment.
+
+Result: all ten checks passed; no cache was present; the checker changed no workspace bytes. Hash snapshots confirm the closed repeat181 workspace remained unchanged. A diagnostic diff and path-only filesystem events are retained outside the workspace. This confirms the saved implementation works under the agreed component checks, not that either timed trial was eligible. Unknown rework and interrupted timing remain unchanged.
+
+Prepared `check-after-save.mjs` in that same disposable directory. It verifies checker/Python/baseline pins, compares all workspace paths and unrelated bytes, refuses to run Python if an unexpected cache/file appears, runs the agreed checker and saves a unique diagnostic observation. Initial smoke check: all ten passed, no cache before or after, sourceChanged=false, workspaceUnchangedByCheck=true. The observation is untimed and cannot identify a creator process.
+
+Remaining human step: open the diagnostic target in the same VS Code workflow, add only a comment within get_dataset_stats, save Ctrl+S, run check-after-save.mjs and provide output. A comment inside the selected method preserves the unchanged-outside-method source guard. Do not run/debug the Python file or change editor settings. This tests the editor-save-to-check sequence without creating another timed trial. Do not infer an extension caused earlier caches merely because it is installed. Keep old trials and frozen protocol unchanged.
+
+Human VS Code save-to-check completed successfully: after-save-4e7b24bc-8d2e-4485-893f-6b351e0628ec.json records sourceChanged=true, no added/unrelated changed files, ten passing checks, no cache before/after and workspace unchanged by checker. This validates the observed untimed workflow, not prior process attribution or measured eligibility. No configuration change, cache deletion or frozen-rule modification was needed. Prior failures remain preserved; any further manual observation stays an exposed repeat and must not copy old patches.

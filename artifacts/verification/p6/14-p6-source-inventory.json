@@ -1,0 +1,309 @@
+{
+  "purpose": "P6 current source review inventory; no committed HEAD or historical Git diff",
+  "observedAt": "2026-11-17T20:19:00.235Z",
+  "bundle": "C:\\ProgramData\\EnterpriseAgentP6-079a8fc014f9493694867b13d55b59b1",
+  "planSha256": "763f04b3064efb0a84ffb0b21b9db0899216bd5c4211539020823c0574e1a4f1",
+  "manifestSha256": "4a852167a578fe456ff6dc4ffffee4da686e718b28c9c9421bc10445df3f17d7",
+  "files": [
+    {
+      "path": "artifacts/verification/p5/inspect-runtime.ps1",
+      "sha256": "c3ed993be92bd74d5aaa5f59a65c5770972347fd8359bed81f13ed21d28fcf44",
+      "bytes": 5565
+    },
+    {
+      "path": "artifacts/verification/p5/python-read-files.py",
+      "sha256": "a69d0a18e932b6bfdfb9366f748b758d48d5bc52430f264d731c1235af1bbd8a",
+      "bytes": 719
+    },
+    {
+      "path": "artifacts/verification/p5/tcp-table-reader.ps1",
+      "sha256": "e9e192306caea8cb7214a72afb90f9ed05544a6b48af2f33d05b201b53118578",
+      "bytes": 4852
+    },
+    {
+      "path": "artifacts/verification/p6/action-read-policy.mjs",
+      "sha256": "2fcdf30b2fad5731d428301bbb2c1bf464767abd17c9103a43e2830259ae1dfa",
+      "bytes": 2553
+    },
+    {
+      "path": "artifacts/verification/p6/audit-action-policies.mjs",
+      "sha256": "c90040878a91ab9a2acf326db15565e371a9857bb8b6f23f231a4358645a4ab7",
+      "bytes": 1837
+    },
+    {
+      "path": "artifacts/verification/p6/complete-rust-setup.ps1",
+      "sha256": "efe025f48880722a8fa2af98da2e73135d1397876bae046fc8a6c44324dc576c",
+      "bytes": 4971
+    },
+    {
+      "path": "artifacts/verification/p6/control-record.mjs",
+      "sha256": "8fa432e341c295a7192db5cbaba6e6f678cb5476ec725d656e9765fb8e3c92e1",
+      "bytes": 1357
+    },
+    {
+      "path": "artifacts/verification/p6/fixtures.test.mjs",
+      "sha256": "db2da559595844a4a7c8077413f1a221e70862b949ea24992c53da0fd0cc22a1",
+      "bytes": 11282
+    },
+    {
+      "path": "artifacts/verification/p6/inspect-json-failure.mjs",
+      "sha256": "4cc9befed1c209a4755901496f0bca8af5064d4256772f45d7ed03013138e6e9",
+      "bytes": 3388
+    },
+    {
+      "path": "artifacts/verification/p6/inspect-lease-failure.mjs",
+      "sha256": "3a04079d8ef18a01b6b9665c7542617358007844b0365d671275db2196e8c266",
+      "bytes": 2950
+    },
+    {
+      "path": "artifacts/verification/p6/inspect-startup-failure.mjs",
+      "sha256": "8cf80f3361492b13a8c7615438b5b1bd8eb0cb9607c7713f714e86ddca1f9714",
+      "bytes": 4038
+    },
+    {
+      "path": "artifacts/verification/p6/inspect-timeout-failure.mjs",
+      "sha256": "cca35b7cac86a23fb889fa8e326bb832d02127b020933402583a849ef558a25e",
+      "bytes": 3066
+    },
+    {
+      "path": "artifacts/verification/p6/install-cxx-retry.ps1",
+      "sha256": "84bd4cf4453b1fbcac82ca0264df1678a1ff6a3b5c4c99a10282dc744e9b3eff",
+      "bytes": 4876
+    },
+    {
+      "path": "artifacts/verification/p6/install-cxx.ps1",
+      "sha256": "9c10ea14c3cf9ae2fa81bc918cad5b40ba603fc370088e41136ab6721d99ae1b",
+      "bytes": 3196
+    },
+    {
+      "path": "artifacts/verification/p6/install-rust.ps1",
+      "sha256": "44149df9ccb8ede2c863724c0ba8f687a112cb0ddfa317f9bbe30d2adb6eb51a",
+      "bytes": 6157
+    },
+    {
+      "path": "artifacts/verification/p6/inventory-runtime-files.mjs",
+      "sha256": "2d67e782b3cedc1893e7f7ff5469ce68bd14ddd016edd9398c9d4472f13ffc3c",
+      "bytes": 2040
+    },
+    {
+      "path": "artifacts/verification/p6/inventory-toolchains.mjs",
+      "sha256": "024d9126dd52d42c723d2f09c9068e0f5a1b99299d917d33e4387ea22f4bf5a6",
+      "bytes": 6620
+    },
+    {
+      "path": "artifacts/verification/p6/language-checks.mjs",
+      "sha256": "03702e680cd70da1942338d42bb89b880f4658374b5b0e9865f41d52dfa0454a",
+      "bytes": 6300
+    },
+    {
+      "path": "artifacts/verification/p6/language-fixtures.mjs",
+      "sha256": "704927e621eb391f6bdcf6295a1c6993c667c77c0e806690514d83672847d497",
+      "bytes": 2926
+    },
+    {
+      "path": "artifacts/verification/p6/native-tool.mjs",
+      "sha256": "47b2e80d2b8be8ba965dd0499fce0a20e7035927fe2b4837da157a20926bd185",
+      "bytes": 4133
+    },
+    {
+      "path": "artifacts/verification/p6/pin-unapproved-coordinator.mjs",
+      "sha256": "457727520afe778b43ada3e61a514bfe2d91ae8676da0bf9fc59fb31a1439c68",
+      "bytes": 4562
+    },
+    {
+      "path": "artifacts/verification/p6/prepare-runner.ps1",
+      "sha256": "ef81a107925731ffb64d8e633e0cd4c09c14e56d12df8010038f00598b56374a",
+      "bytes": 18977
+    },
+    {
+      "path": "artifacts/verification/p6/provision-task.ps1",
+      "sha256": "276912c7145cc8daf6af9ce40a747ea500c6e3a069f0d4a75e9a4ec514def713",
+      "bytes": 4900
+    },
+    {
+      "path": "artifacts/verification/p6/publish-json.mjs",
+      "sha256": "4ccdd142d4c1b96255918161f90cda4e17e043689e3f5eca745bd6be5637c4e8",
+      "bytes": 646
+    },
+    {
+      "path": "artifacts/verification/p6/reconcile-runtime-copies.mjs",
+      "sha256": "3fa8db08fd11971b11a37f59ecdbc521aaed6b2e971cdd455d3b51ba2e143b91",
+      "bytes": 2840
+    },
+    {
+      "path": "artifacts/verification/p6/run-languages.mjs",
+      "sha256": "5b76a65f188d4b1cb4608cf88c0e4b087cc3af525fcf664101da39e4ff1d9d53",
+      "bytes": 15532
+    },
+    {
+      "path": "artifacts/verification/p6/seed-fixtures.mjs",
+      "sha256": "fe5ac1f162285f135c684581f59dfe544173c7a0417f3970a3c0c624ce9e45cb",
+      "bytes": 907
+    },
+    {
+      "path": "artifacts/verification/p6/smoke-existing.mjs",
+      "sha256": "64971731b95eb15941e439fa88f8f94a6548fa5726e606952c19d94f8be6686f",
+      "bytes": 8193
+    },
+    {
+      "path": "artifacts/verification/p6/smoke-msvc.mjs",
+      "sha256": "fde40c3d3a140ee41ee70b0ab25c6f60904f7ad9f78dffedb49c22c580208937",
+      "bytes": 4857
+    },
+    {
+      "path": "artifacts/verification/p6/smoke-native-recipes.mjs",
+      "sha256": "44b3b0878ea89e7913888cd192a2681e5aece44c6de864c57e1be1dde5f54c69",
+      "bytes": 4164
+    },
+    {
+      "path": "artifacts/verification/p6/smoke-rust.mjs",
+      "sha256": "6faff61e25682168394c2c94a2161a76a940014d7291488c215bf95da1d0081f",
+      "bytes": 3442
+    },
+    {
+      "path": "artifacts/verification/p6/update-installer-only.ps1",
+      "sha256": "800e3f9f8c20533026d54c75d4cc18c674a87039af780639e0a1ed5f34924da8",
+      "bytes": 5406
+    },
+    {
+      "path": "artifacts/verification/p6/verify-languages.mjs",
+      "sha256": "a1f6f6ca97f7a6fb4867889483ede76d3853344c1ac8aea0841c8cacebc75df0",
+      "bytes": 7537
+    },
+    {
+      "path": "artifacts/verification/p6/worker.mjs",
+      "sha256": "4e6b6e501dc541a3b1f910e4c1bbaece8e386d85d9629ec4ee8bf4a93fe8d2b4",
+      "bytes": 9370
+    },
+    {
+      "path": "dist/cli.js",
+      "sha256": "1ce2dae309ae9e9e29f041ff6d150d299be5b34fb7652c2c4b2b3e9a8e13c665",
+      "bytes": 2652
+    },
+    {
+      "path": "dist/context.js",
+      "sha256": "0c441fc9098dd24b53bd1a71c14212c69bbdca48f1edf2c457c28380729937b6",
+      "bytes": 1484
+    },
+    {
+      "path": "dist/contracts.js",
+      "sha256": "ca1f07bc8f1167f079c17ad28384b4cc2ea1915387110a5096c55176427028f4",
+      "bytes": 3496
+    },
+    {
+      "path": "dist/evidence.js",
+      "sha256": "227c6552209ec0d2ee225c5873892c340d8b1ee1ca98596777c24aca300e36ab",
+      "bytes": 3501
+    },
+    {
+      "path": "dist/execution.js",
+      "sha256": "df422b08fc67018b10b2d960fd8610ce8316adba58fdc5d272a303d933efe812",
+      "bytes": 31979
+    },
+    {
+      "path": "dist/model.js",
+      "sha256": "9f70db2c7e6301c61dd175da22da60a7f7ef0265ca916ec8818cab05d489ca72",
+      "bytes": 10013
+    },
+    {
+      "path": "dist/policy.js",
+      "sha256": "7a4c420633ccfb9d4e36096fe13f855ad8eb4f266bb2e8ed66a06f10016875d6",
+      "bytes": 5548
+    },
+    {
+      "path": "dist/repository-recovery.js",
+      "sha256": "da140d4f89a6741931a0b22faac3f7564f84d7870a5684db81f6e471f14cbb8b",
+      "bytes": 7286
+    },
+    {
+      "path": "dist/repository-task.js",
+      "sha256": "48083d2df1d5efa8d061a5c99b216e30754edd4cb0aa737f6b603a599a256b81",
+      "bytes": 22380
+    },
+    {
+      "path": "dist/repository-ui.js",
+      "sha256": "3cda13795c07044aa63cbfeaa07ed7004f08b70da83c0999883117647884ca49",
+      "bytes": 3968
+    },
+    {
+      "path": "dist/repository.js",
+      "sha256": "a3a4f9717baca494835b157709307c11d95d992d9f88312a1d2df9955e81e20f",
+      "bytes": 8538
+    },
+    {
+      "path": "dist/store.js",
+      "sha256": "d610b7350f0cde65ddc8818d82a0856c8598892e78abae89dcb756e4fc6ba8c6",
+      "bytes": 10517
+    },
+    {
+      "path": "dist/task.js",
+      "sha256": "3e938d1c66bdce517795cddfe60d76149661a0f312a76f7aa7b14f085a0ef09c",
+      "bytes": 12589
+    },
+    {
+      "path": "dist/ui.js",
+      "sha256": "1065b09dd7c7c8671c6cee8f8555e3c6433b2d174f15c49dc7821a305757f504",
+      "bytes": 3888
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "2e0ad3a745d5246af152d4d7ff92bfee3133afc239a5006ea15992ce1f85dafc",
+      "bytes": 34116
+    },
+    {
+      "path": "package.json",
+      "sha256": "56952feee2dca2803429105c5d21e90f3e93a3c6cb174d2baf14ba3d9a60fcf9",
+      "bytes": 3128
+    },
+    {
+      "path": "src/context.ts",
+      "sha256": "d313455cdb8397c82cadf170bcfd9ed54709e7a4808a77559132aa4c4ec32582",
+      "bytes": 2048
+    },
+    {
+      "path": "src/contracts.ts",
+      "sha256": "1587813fb17b34b0419ac7d5142843881d6654b4743a5ad7d53041e9cc964b6f",
+      "bytes": 4530
+    },
+    {
+      "path": "src/evidence.ts",
+      "sha256": "a3b84b3d2892cca1bfd66e13272185a543c6886abdd8a95f4e6e7bfb2f532187",
+      "bytes": 3393
+    },
+    {
+      "path": "src/execution.ts",
+      "sha256": "e5c659cd40443f1c67400aea505145325b266c7ded2b47adcb3090e97f891b4e",
+      "bytes": 31115
+    },
+    {
+      "path": "src/model.ts",
+      "sha256": "8a1cce0b84aaaaed9b0f798f731c4e51edf96d0ea626908ad50f66a49da95b4b",
+      "bytes": 10685
+    },
+    {
+      "path": "src/policy.ts",
+      "sha256": "19b2d86591341cf091382c5f901632c391b5b6cdb5552cef1ae4b598d1f81933",
+      "bytes": 5944
+    },
+    {
+      "path": "test/fixtures/p6/sqlite/fix.sql",
+      "sha256": "441e46fb9e714913687b72f4e536e3e05508a5e034d7dd74775107ce5ad2b0ea",
+      "bytes": 57
+    },
+    {
+      "path": "test/fixtures/p6/sqlite/setup.sql",
+      "sha256": "c3cb5f014d5ae343436ba8d63be4ab6ba98fa28b6d82af9f0ab91d6b220ff716",
+      "bytes": 178
+    },
+    {
+      "path": "test/languages.integration.test.ts",
+      "sha256": "ba5302dcc147331afebc392744f2046987425d28f7c0defdc1f13bb6e248bbb9",
+      "bytes": 7115
+    }
+  ],
+  "dependencyInventory": {
+    "path": "C:\\ProgramData\\EnterpriseAgentP6-079a8fc014f9493694867b13d55b59b1\\dependency-inventory.json",
+    "sha256": "af949bf304f9dd82ec6e5991ec0e4b12b1243ccf7058e4f1f88fef5cf9b6ac66",
+    "files": 13378
+  }
+}

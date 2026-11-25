@@ -1,0 +1,42 @@
+param([switch]$ProvisionOnly, [switch]$ApprovePlan)
+$ErrorActionPreference = 'Stop'
+if ($PSScriptRoot -notmatch '^C:\\ProgramData\\EnterpriseAgentP6-[a-f0-9]{32}\\authority$') { throw 'Run the protected staged copy only' }
+$bundle = Split-Path -Parent $PSScriptRoot
+if ((Get-Item -LiteralPath $bundle).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Reparse bundle refused' }
+$receipt = Get-Content (Join-Path $PSScriptRoot 'receipt.json') -Raw | ConvertFrom-Json
+$owner = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+if ($owner -ne $receipt.ownerSid -or (Get-Acl $bundle).GetOwner([System.Security.Principal.SecurityIdentifier]).Value -ne $owner) { throw 'Original owner account required' }
+if ($bundle -ne ('C:\ProgramData\EnterpriseAgentP6-' + $receipt.nonce)) { throw 'Bundle binding changed' }
+$manifest = Get-Content (Join-Path $bundle 'manifest.json') -Raw | ConvertFrom-Json
+if ((Get-FileHash (Join-Path $bundle 'manifest.json')).Hash.ToLowerInvariant() -ne $receipt.manifestSha256 -or (Get-FileHash (Join-Path $PSScriptRoot 'plan.json')).Hash.ToLowerInvariant() -ne $manifest.planSha256) { throw 'Reviewed scope changed' }
+foreach ($entry in $manifest.files.PSObject.Properties) { if ((Get-FileHash (Join-Path $bundle $entry.Name)).Hash.ToLowerInvariant() -ne $entry.Value) { throw 'Staged implementation changed' } }
+foreach ($entry in $manifest.runtimes.PSObject.Properties) { if ((Get-FileHash -LiteralPath $entry.Name).Hash.ToLowerInvariant() -ne $entry.Value) { throw 'Runtime changed' } }
+foreach ($entry in $manifest.coordinator.PSObject.Properties) { if ((Get-FileHash -LiteralPath $entry.Name).Hash.ToLowerInvariant() -ne $entry.Value) { throw 'Coordinator changed; refresh unapproved plan before review' } }
+if ((Get-FileHash (Join-Path $PSScriptRoot 'review.md')).Hash.ToLowerInvariant() -ne $receipt.reviewSha256) { throw 'Review text changed' }
+if ((Get-FileHash $MyInvocation.MyCommand.Path).Hash.ToLowerInvariant() -ne $receipt.launcherSha256) { throw 'Provisioner changed' }
+$worker = Get-LocalUser AgentUser
+if (!$worker.Enabled -or $worker.SID.Value -ne $manifest.workerSid) { throw 'Standard worker unavailable' }
+$admins = Get-LocalGroup -SID 'S-1-5-32-544'
+if (Get-LocalGroupMember $admins.Name | Where-Object SID -eq $worker.SID) { throw 'Worker must remain standard' }
+if (!$ProvisionOnly) { [ordered]@{ status='preview'; bundle=$bundle; task=('EnterpriseAgentP6-'+$receipt.nonce); passwordUsed=$false; startsWork=$false } | ConvertTo-Json; return }
+if (!$ApprovePlan) { throw 'Explicit reviewed setup approval required' }
+$principal = [System.Security.Principal.WindowsPrincipal]::new([System.Security.Principal.WindowsIdentity]::GetCurrent())
+if (!$principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Administrator provisioning required' }
+if (Test-Path (Join-Path $PSScriptRoot 'approval.json')) { throw 'Previously approved bundle; inspect instead of replaying' }
+if (Test-Path (Join-Path $bundle 'reports/ready.json')) { throw 'Previously attempted bundle; reconcile first' }
+$service = New-Object -ComObject Schedule.Service; $service.Connect(); $folder = $service.GetFolder('\')
+$definition = $service.NewTask(0)
+$definition.RegistrationInfo.Description = 'P6 fixed disposable eight-language runner ' + $receipt.nonce
+$definition.Principal.UserId = $worker.SID.Value; $definition.Principal.LogonType = 3; $definition.Principal.RunLevel = 0
+$definition.Settings.Enabled=$true; $definition.Settings.AllowDemandStart=$true; $definition.Settings.StartWhenAvailable=$false
+$definition.Settings.DisallowStartIfOnBatteries=$false; $definition.Settings.StopIfGoingOnBatteries=$false
+$definition.Settings.MultipleInstances=2; $definition.Settings.ExecutionTimeLimit='PT25M'
+$action=$definition.Actions.Create(0); $action.Path=$manifest.node; $action.Arguments='"'+(Join-Path $bundle 'worker.mjs')+'"'; $action.WorkingDirectory=$bundle
+$sddl='D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;'+$owner+')(A;;GRGX;;;'+$worker.SID.Value+')'
+$approval=[ordered]@{ nonce=$receipt.nonce; planSha256=$manifest.planSha256; manifestSha256=$receipt.manifestSha256; source='interactive-administrator'; approverSid=$owner; approvedAt=[DateTime]::UtcNow.ToString('o') }
+$stream=[IO.File]::Open((Join-Path $PSScriptRoot 'approval.json'),[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+try { $bytes=[Text.Encoding]::UTF8.GetBytes(($approval|ConvertTo-Json));$stream.Write($bytes,0,$bytes.Length);$stream.Flush($true) } finally { $stream.Dispose() }
+# Create-only fixed task. No launch, trigger, password, S4U or administrator worker.
+$null=$folder.RegisterTaskDefinition(('EnterpriseAgentP6-'+$receipt.nonce),$definition,18,$worker.SID.Value,$null,3,$sddl)
+[ordered]@{status='provisioned-awaiting-application-plan-approval';nonce=$receipt.nonce;passwordUsed=$false;started=$false} | ConvertTo-Json
+

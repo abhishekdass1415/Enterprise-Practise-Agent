@@ -1,0 +1,63 @@
+{
+  "cohort": "solo-development",
+  "names": [
+    "csv_lower",
+    "csv_upper",
+    "csv_mixed",
+    "xlsx_lower",
+    "xlsx_upper",
+    "xlsx_mixed",
+    "xls_lower",
+    "xls_upper",
+    "xls_mixed",
+    "unsupported",
+    "missing",
+    "malformed_csv",
+    "preserve_semantics"
+  ],
+  "pythonVersion": "3.12.0",
+  "taskId": "dl-sec-extension-case-v1",
+  "limitations": [
+    "Single participant, one known task, manual first, no randomization",
+    "Participant already knows the project and received assistant task discovery",
+    "Selected public-file snapshot and Config-stub component checks, not full application",
+    "No causal productivity or real-team readiness claim",
+    "Checker amended during manual trial after evaluator rejected reasonable syntax; setup/evaluator delay remains in raw elapsed time; no clean productivity baseline claim",
+    "Checker v3 corrects Windows case-alias fixture collisions after check4; prior results remain; no clean productivity baseline claim"
+  ],
+  "repository": "https://github.com/abhishekdass1415/DL-SEC_MP",
+  "participantId": "project-owner",
+  "commit": "37f6451eb7bceff0a118e43254f8e56922bf2cd7",
+  "originalSha256": "bc8285f53a42a75b25c375e122714c9f67d2cfeb5b5e719870a958bd828ca1c4",
+  "pythonExeSha256": "42ac541168e97dedb9aabd8be335539fc41c682e414b9e8d137b164fb68683b0",
+  "schema": "p7-pilot-protocol-v1",
+  "checkerSha256": "c8ac03dc06be4531dda75bb0521d1ee813b677bd2989c8a6c16173aee52a3509",
+  "packages": {
+    "pandas": "2.3.3",
+    "numpy": "2.3.5",
+    "openpyxl": "3.1.5",
+    "xlrd": "2.0.2",
+    "xlwt": "1.3.0",
+    "python-dateutil": "2.9.0.post0",
+    "pytz": "2025.2",
+    "tzdata": "2026.5",
+    "six": "1.17.0",
+    "et-xmlfile": "2.0.0"
+  },
+  "acceptanceSource": "Owner selected the documented task/checks in chat before measurement",
+  "measurement": {
+    "wallTime": "From explicit start command after setup/brief to explicit stop after checks/review; includes waiting for task tools",
+    "targets": "Set after actual baseline; none assumed",
+    "failures": "Retain failed/cancelled/blocked trials and all check attempts",
+    "humanRework": "Explicit participant-declared seconds; no default value"
+  },
+  "target": "backend/services/dataset_service.py",
+  "revision": 3,
+  "previousProtocolSha256": "978ebe1880efca7906b2e11dd592c46d9de406d45cd237840611edfdbc1375cd",
+  "amendment": {
+    "source": "artifacts/verification/p7/11-windows-fixture-collision-proposal.md",
+    "approval": "Owner explicitly approved in chat; yes i approve",
+    "reason": "Distinct basename per case prevents Windows alias collisions; all 13 names/assertions, readers and source guard retained",
+    "affectedManualTrial": "af049d797f6748008131476c5637473a"
+  }
+}

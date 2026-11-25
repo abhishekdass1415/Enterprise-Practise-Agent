@@ -1,0 +1,30 @@
+// Fixed trusted author diagnostic only. No model, employee file or AgentUser task is used.
+import fs from 'node:fs';import path from 'node:path';import {execFileSync,spawnSync} from 'node:child_process';import {randomUUID} from 'node:crypto';
+const repo=process.cwd(),root=path.join(repo,'.genesis/local','p5-directory-probe-'+randomUUID());fs.mkdirSync(root);const workspace=path.join(root,'workspace'),scratch=path.join(root,'scratch');fs.mkdirSync(workspace);fs.mkdirSync(scratch);
+const git='C:\\Program Files\\Git\\cmd\\git.exe',mxc=path.join(repo,'tools/execution-helper/mxc-v1.0.1/extracted/x64/wxc-exec.exe'),job=path.join(repo,'tools/execution-helper/mxc-v1.0.1/job-host.exe');
+fs.writeFileSync(path.join(workspace,'sample.txt'),'synthetic directory probe\n');execFileSync(git,['-C',workspace,'init','--quiet']);
+execFileSync(git,['-C',workspace,'add','--','sample.txt']);fs.writeFileSync(path.join(scratch,'sample-before.txt'),'synthetic before\n');
+fs.writeFileSync(path.join(root,'probe.mjs'),`import fs from 'node:fs';import path from 'node:path';import {spawnSync} from 'node:child_process';
+const root=path.dirname(import.meta.filename),w=path.join(root,'workspace'),out={};
+try{process.chdir(w);out.chdir=true}catch(e){out.chdir=e.code}
+try{out.list=fs.readdirSync(w).length}catch(e){out.list=e.code}
+try{out.parentRead=fs.readFileSync(path.join(w,'sample.txt'),'utf8')}catch(e){out.parentRead=e.code}
+try{out.realpath=fs.realpathSync(w)}catch(e){out.realpath=e.code}
+try{const fd=fs.openSync(path.join(w,'sample.txt'),'r+');fs.closeSync(fd);out.writeDenied=false}catch(e){out.writeDenied=['EACCES','EPERM'].includes(e.code)}
+const mode=process.argv[2];const args=['--no-optional-locks',...(mode.startsWith('implicit')?[]:['--git-dir='+path.join(w,'.git'),'--work-tree='+w]),...(mode.endsWith('noC')?[]:['-C',w]),'-c','safe.directory='+w,'-c','core.fsmonitor=false','-c','core.symlinks=false','status','--porcelain=v1'];
+const child=spawnSync(process.execPath,['-e','const fs=require(\"fs\");console.log(process.cwd());process.chdir(process.argv[1]);console.log(process.cwd());console.log(fs.readFileSync(process.argv[1]+\"/sample.txt\",\"utf8\"));',w],{cwd:w,encoding:'utf8',timeout:5000,env:{SystemRoot:process.env.SystemRoot}});out.childNode={exit:child.status,stdout:child.stdout,stderr:child.stderr};
+const exe=mode.startsWith('direct')?'C:\\\\Program Files\\\\Git\\\\mingw64\\\\bin\\\\git.exe':${JSON.stringify(git)};
+const scratch=path.join(root,'scratch');const selected=mode==='scratch-index'?['--no-optional-locks','--git-dir='+path.join(w,'.git'),'--work-tree='+w,'-c','safe.directory='+w,'ls-files','--stage','-z']:mode==='scratch-root'?['--git-dir='+path.join(w,'.git'),'--work-tree='+w,'rev-parse','--show-toplevel']:mode==='scratch-diff'?['diff','--no-index','--no-ext-diff','--no-textconv','--',path.join(scratch,'sample-before.txt'),path.join(w,'sample.txt')]:args;
+const g=spawnSync(exe,selected,{cwd:mode.startsWith('scratch')?scratch:w,encoding:'utf8',timeout:5000,env:{SystemRoot:process.env.SystemRoot,GIT_CONFIG_GLOBAL:'NUL',GIT_CONFIG_NOSYSTEM:'1',GIT_OPTIONAL_LOCKS:'0',GIT_TRACE_SETUP:'1'}});out.git={exit:g.status,stdout:g.stdout,stderr:g.stderr,error:g.error?.code};fs.writeFileSync(path.join(root,'scratch',process.argv[2]+'.json'),JSON.stringify(out));`);
+const ancestors=[];for(let p=path.dirname(root);;p=path.dirname(p)){ancestors.push(p);if(path.dirname(p)===p)break;}
+const quote=s=>'"'+s.replace(/(\\*)"/g,'$1$1\\"').replace(/(\\+)$/g,'$1$1')+'"';
+const creation=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',`(Get-Process -Id ${process.pid}).StartTime.ToFileTimeUtc().ToString()`],{encoding:'utf8',windowsHide:true}).trim();
+const results=[];
+for(const [name,explicit,enumerate]of [['scratch-root',true,true],['scratch-index',true,true],['scratch-diff',true,true]]){
+ const config={version:'1.0.0',containment:'processcontainer',lifecycle:{destroyOnExit:true,preservePolicy:false},process:{commandLine:[process.execPath,path.join(root,'probe.mjs'),name].map(quote).join(' '),cwd:workspace,timeout:15000,env:[`SystemRoot=${process.env.SystemRoot}`,`WINDIR=${process.env.SystemRoot}`,`TEMP=${scratch}`,`TMP=${scratch}`,`LOCALAPPDATA=${scratch}`]},filesystem:{readonlyPaths:[root,path.join(repo,'package.json'),process.execPath,path.dirname(process.execPath),'C:\\Program Files\\Git',path.join(process.env.SystemRoot,'System32'),path.join(process.env.SystemRoot,'WinSxS'),...(explicit?[workspace]:[])],readwritePaths:[scratch],deniedPaths:[process.env.USERPROFILE,path.join(repo,'.git')]},processContainer:{capabilities:['registryRead'],filesystem:{enumeratePaths:[...ancestors,'C:\\','C:\\Program Files',process.env.SystemRoot,...(enumerate?[workspace,path.join(workspace,'.git')]:[])]}},fallback:{allowDaclMutation:false},network:{egress:{default:'deny'},ingress:{default:'deny',hostLoopback:'deny'}},ui:{disable:false,clipboard:'none',injection:false},telemetry:{enabled:false}};
+ config.filesystem.readonlyPaths.push(workspace,path.join(workspace,'sample.txt'),...fs.readdirSync(path.join(workspace,'.git'),{recursive:true}).map(n=>path.join(workspace,'.git',n)),path.join(workspace,'.git'));
+ config.filesystem.readonlyPaths.push(git,'C:\\Program Files\\Git\\mingw64\\bin\\git.exe');
+ config.processContainer.captureDenials={mode:'block',outputPath:path.join(scratch,'denials.json'),retainEtl:false};
+ const request=path.join(root,name+'.request.json');fs.writeFileSync(request,JSON.stringify(config));const run=spawnSync(job,[mxc,quote(request),workspace,'20000',String(process.pid),creation],{encoding:'utf8',windowsHide:true,timeout:30000});const output=path.join(scratch,name+'.json');results.push({name,exit:run.status,job:run.stdout,stderr:run.stderr,observation:fs.existsSync(output)?JSON.parse(fs.readFileSync(output,'utf8')):null});
+}
+fs.writeFileSync(path.join(root,'results.json'),JSON.stringify({qualification:false,purpose:'trusted-synthetic-directory-diagnostic',root,results},null,2));console.log(JSON.stringify({qualification:false,root,results},null,2));

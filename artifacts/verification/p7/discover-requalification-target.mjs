@@ -1,0 +1,21 @@
+// Read-only discovery. WSL may start its existing distribution; no receiver/config/package changes.
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { publishRecord } from '../../../dist/evidence.js';
+const wsl=(...args)=>execFileSync('wsl.exe',['-d','Ubuntu','--exec',...args],{encoding:'utf8',windowsHide:true,timeout:30000}).trim();
+const mode=wsl('/usr/bin/wslinfo','--networking-mode');assert.equal(mode,'nat');
+const address=JSON.parse(wsl('ip','-j','addr','show','dev','eth0'))[0].addr_info;
+const ipv4=address.find(a=>a.family==='inet')?.local,ipv6=address.find(a=>a.family==='inet6'&&a.scope==='link')?.local;
+assert.match(ipv4,/^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/);assert.match(ipv6,/^fe80:/i);
+const gateway=JSON.parse(wsl('ip','-j','route','show','default'))[0].gateway;assert.match(gateway,/^[0-9.]+$/);
+const powershell=path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe');
+const ps=command=>execFileSync(powershell,['-NoProfile','-NonInteractive','-Command',command],{encoding:'utf8',windowsHide:true,timeout:15000}).trim();
+const host=JSON.parse(ps(`$ErrorActionPreference='Stop';$o=Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion';$i=@(Get-NetIPAddress -IPAddress '${gateway}' -AddressFamily IPv4);if($i.Count -ne 1){throw 'Ambiguous WSL host interface'};@{edition=$o.EditionID;displayVersion=$o.DisplayVersion;build=$o.CurrentBuildNumber;ubr=$o.UBR;scope=$i[0].InterfaceIndex;gateway=$i[0].IPAddress}|ConvertTo-Json -Compress`));
+assert.equal(host.edition,'CoreSingleLanguage');assert.equal(host.displayVersion,'26H2');assert.equal(host.build,'26300');assert.equal(host.ubr,9818);
+const python=wsl('readlink','-f','/usr/bin/python3'),pythonSha256=wsl('sha256sum',python).split(/\s+/)[0],pythonVersion=wsl(python,'--version');
+const source=path.resolve('artifacts/verification/p3/wsl-network-fixture.py'),sourceSha256=createHash('sha256').update(fs.readFileSync(source)).digest('hex');
+const result={status:'development-requalification-target-discovered-no-listener',observedAt:new Date().toISOString(),host,distribution:'Ubuntu',networkingMode:mode,ipv4,ipv6,windowsScope:host.scope,dns:53,http4:46229,http6:37589,python,pythonVersion,pythonSha256,source,sourceSha256,lifecycle:'start-after-approval',limits:'No listener, download, install, DNS/firewall/route/service configuration or Windows task started'};
+publishRecord(process.argv.includes('--held')?'.genesis/local/p7/requalification-target-discovery-held.json':'.genesis/local/p7/requalification-target-discovery.json',result);console.log(JSON.stringify(result));

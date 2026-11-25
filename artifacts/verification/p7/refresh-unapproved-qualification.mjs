@@ -1,0 +1,27 @@
+// One pre-review draft refresh. Never changes an approved/provisioned/started plan.
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+const json=f=>JSON.parse(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,'')),hash=f=>createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+if(process.argv[2]!=='--refresh-unapproved')throw new Error('Explicit pre-review refresh required');
+const pointer='.genesis/local/p7-checker-v3-runner.json',r=json(pointer),bundle=r.bundle;
+assert.equal(bundle,'C:\\ProgramData\\EnterpriseAgentP7-94d03c4b87f344408d8bfb95a2c0a2cb');
+const m=json(path.join(bundle,'manifest.json')),planPath=path.join(bundle,'authority/plan.json'),plan=json(planPath);
+assert.equal(hash(path.join(bundle,'manifest.json')),r.manifestSha256);assert.equal(hash(planPath),m.planSha256);
+for(const name of ['authority/approval.json','authority/task.sqlite','reports/ready.json','reports/stopped.json'])assert.equal(fs.existsSync(path.join(bundle,name)),false);
+for(const name of ['requests','reports','control','scratch'])assert.equal(fs.readdirSync(path.join(bundle,name)).length,0);
+for(const [name,value]of Object.entries(m.files))assert.equal(hash(path.join(bundle,name)),value);
+for(const [name,value]of Object.entries(m.baseline))assert.equal(hash(path.join(bundle,'workspace',name)),value);
+for(const [name,value]of Object.entries(m.gitMetadata))assert.equal(hash(path.join(bundle,'workspace/.git',name)),value);
+const history=path.resolve('.genesis/local/p7','unapproved-qualification-refresh-'+r.nonce);fs.mkdirSync(history);
+for(const [from,to]of [['manifest.json','manifest.json'],['authority/plan.json','plan.json'],['authority/receipt.json','receipt.json'],['authority/review.md','review.md']])fs.copyFileSync(path.join(bundle,from),path.join(history,to),fs.constants.COPYFILE_EXCL);
+fs.writeFileSync(path.join(history,'intent.json'),JSON.stringify({bundle,oldManifestSha256:r.manifestSha256,reason:'Owner declared unknown rework; explicit qualification-only mode separates native proof from measured pilot',at:new Date().toISOString()}),{flag:'wx'});
+for(const file of Object.keys(m.coordinator))m.coordinator[file]=hash(file);
+m.coordinator[path.resolve('artifacts/verification/p7/refresh-unapproved-qualification.mjs')]=hash('artifacts/verification/p7/refresh-unapproved-qualification.mjs');
+plan.coordinator=m.coordinator;plan.qualificationPurpose='Development native qualification only; manual functional checks passed, human rework unknown. No measured productivity/real-team readiness claim.';
+const write=(file,value)=>fs.writeFileSync(file,JSON.stringify(value,null,2));write(planPath,plan);m.planSha256=hash(planPath);m.qualificationPurpose=plan.qualificationPurpose;write(path.join(bundle,'manifest.json'),m);
+fs.appendFileSync(path.join(bundle,'authority/review.md'),'\nThis unapproved draft was refreshed before review; prior bytes are retained locally. Run as explicit development native qualification: the manual task passed all13 checks but rework is unknown and timing includes interruptions. This does not count as a measured comparison. No checker, native tool, model, dependency, policy or file-write permission changed. Separate human application approval is still required.\n');
+r.manifestSha256=hash(path.join(bundle,'manifest.json'));r.reviewSha256=hash(path.join(bundle,'authority/review.md'));write(path.join(bundle,'authority/receipt.json'),r);write(pointer,r);
+write(path.join(history,'result.json'),{status:'unapproved-qualification-draft-ready-for-review',bundle,manifestSha256:r.manifestSha256,planSha256:m.planSha256,approved:false,started:false});
+console.log(JSON.stringify({status:'unapproved-qualification-draft-ready-for-review',receipt:r,approved:false,started:false}));

@@ -1,0 +1,502 @@
+I'm trying to build a coding agent, and it is an enterprise coding agent. I have a team of around 20 people with whom I was actually defining the environment, and I was trying to work on defining the boundaries and problem specification. There are other stages that are still yet to be done, for example, with respect to security, with respect to agent architecture, and things like that.
+
+Ideally, all of us have answered these stage 1 questions, and we try to answer those questions to be able to understand what we are trying to build. All these are my rough thoughts, and ultimately, I see a few problems in this transcript. The problems are pretty much what my team also stated:
+- Some of the answers we have given are not concrete.
+- There are a lot of assumptions up here.
+- There's too much noise in the answers.
+- There's no structure to it.
+- We are not able to clearly define the MVP.
+- We are not able to curate the answers.
+These are some of the suggestions from our team members. At the same time, I also feel that whatever answers we have given up here are kind of pretty. There are a lot of knowns and unknowns still left to be thought about, and at the same time, we ultimately wandered towards creating a plan.
+
+The way I want it is to be working through a plan: research, plan, and implement. That's the framework which I ideally want to follow. I want you to take help from human layer skills, which are RPI human layer skills. Once we are concrete with the plan, then we'll think about initiation of genesis.
+
+First of all, I want to have proper research and then the planning. I want you to follow a human layer. I'll just drop you the skills over here for the human layer. The way I would ideally want to see it coming is that there are a lot of stages which are coming further. I just name the stages. Let me just talk about the stages.
+
+I think the first stage, which my team and I eventually talked about, answers the problem: why? What problem does the agent solve, and where does it operate? There are multiple other questions, such as agency and autonomy. We ultimately want it to be in a terminal UI, so the interaction interface. What is the agent loop orchestration? Context and memory. We can dive into all of this in later phases. Other things are such as agent loop, context models, tools, capabilities, and execution environment.
+
+I want it to be very minimalist, to be honest, because right now we are not at that stage. Based on whatever transcripts I've discussed and whatever clarifications you need, I want you to follow a very simple framework. I need you to ask me. If you are even 1% unsure, you have to ask me those questions or those design questions where it needs my judgment at the same time.
+
+Now, the skill which I right now do not want you to follow may be Genesis. Right now, once we are sure of the research plan, implement it, and we have an implementation plan, we should be able to initiate Genesis. Before that, I want you to use the human layer and the RPI QRSPI framework.
+
+I'll just drop you the skill files, but at the same time, I will also drop you Matt Pickock's skills, and I will drop Genesis skills as well. I want you to orchestrate and figure out which of those skills might be required for this question's research planning and implementation phases.
+
+Right now, QRSPI is what I want to follow, and I do not know which Matt Pickock skills might be needed over here. I don't want you to overengineer it as well, so do not go towards overengineering. When figuring this out, if the skill is not useful, do not use it at all. If you think that Opus 5.5 has a better mind than that particular skill, do not use that skill at all.
+
+I want you to also think about this at the same time: whatever I'm saying is not always correct. There can be disagreement as well. There can be an idea where you can disagree with me. Whenever you are openly disagreeing with me, openly disagree with me. I'm completely fine with that as well.
+
+The things which I'll drop are:
+- human layer skill file
+- Matt Pickock skill file
+- human layer QRSPI
+RPI is my favorite, and Genesis is mandatorily to be used after we have planned the entire thing.
+
+Ayush Singh: Notetaker is up and running. Okay, so— and I want us to design the system together so it is not "there is nothing wrong" answer, there is no right answer, to be honest. Everybody is having their own opinions.
+
+Ayush Singh: The first question is obviously: a developer opens a terminal inside a Python repository on her laptop and asks the agent to fix a failing test. A colleague asks where the same agent could work.
+
+Ayush Singh: On the repository hosted on GitHub, does the agent has access to the ro local repository, or GitHub repository's, or on both? What do we want it?
+
+Ayush Singh: How do we want it?
+
+Ayush Singh: It should ideally work on both, but I want to, uh, understand how should be the design.
+
+Ayush Singh: Okay, it fixed on local, both. All right.
+
+Ayush Singh: Anyone else?
+
+Ayush Singh: Don't you think that it should work on local and then I can introduce a connector, like GitHub connector or plugin, Bitbucket, GitLab? It can work with any such, um, you know, providers.
+
+Ayush Singh: But, uh, but I can introduce those as a connectors to, uh, push on GitHub repositories or to work on GitHub repo— I mean, connect that as a connector so that anybody can connect. For example, how what happens in Claude code right now, right?
+
+Ayush Singh: Eventually, what ends up happening is, uh, we can have, uh, okay, the first local repository and then sandbox environment connector to GitHub, all right? Good answer.
+
+Ayush Singh: GitHub CLI is much better than MCPs, 100%, yes. Work on local also if we just to connect on GitHub, GitLab, ADC.
+
+Ayush Singh: Amazing. Okay.
+
+Ayush Singh: Rahul has stated. Ultimately, that's the very basic question.
+
+Ayush Singh: And the way we are looking at it is the first question: what problem does the agent solve and where does it operate? Which means the environment we want our agent to be working in.
+
+Ayush Singh: The second is to find the cause of the failure. The agent wants to run pytest, read the output, and try again.
+
+Ayush Singh: Does the agent have access to a terminal, and if so, whose terminal and with what permissions?
+
+Ayush Singh: Anyone? Current local environments terminal only.
+
+Ayush Singh: All right.
+
+Ayush Singh: We do not want to give it access to any, uh, maybe production locks right now.
+
+Ayush Singh: Or maybe there can be a connector, right? There can be a plugin which it can connect with, um, um, Grafana.
+
+Ayush Singh: It should be able to connect with a matrix of other tools and technologies. Whoever provides such matrix, or whoever— or maybe it should be able to connect with AWS CLI.
+
+Ayush Singh: It should be able to connect with multiple. So there is ultimately we are talking about a lot of connectors here.
+
+Ayush Singh: But for our agent, we want it to be a local terminal repository, local folder, yes, with a local terminal, agent terminal, and minimum autonomy ask first. It can run commands in a virtual environment.
+
+Ayush Singh: Local terminal, I think it has access to bash and system directory permissions. All right.
+
+Ayush Singh: Maybe we're cloned the repo and give all the permission. All right.
+
+Ayush Singh: Temporary folder where when cloned the repo and give all the permissions. All right.
+
+Ayush Singh: So if you work with today's coding agent, what happens? Do you really think that it creates a separate virtual environment or things like that?
+
+Ayush Singh: That's a question to ask. What happens in current coding agents?
+
+Ayush Singh: Now, when you answering questions, you may not be always right. But always, if you're confused, just write it.
+
+Ayush Singh: We'll just have this question right now. And in my transcript, I'm recording it.
+
+Ayush Singh: Right now the question is: how does a current co big coding agent solve this, and what can we do it for our agent? If our our purpose of the agent is to develop a general purpose agent, then things will be little different than if our purpose is enterprise agent.
+
+Ayush Singh: So what do you guys want to work on? Do you want to work on the general purpose?
+
+Ayush Singh: Your guys are talking about the general, or you are talking about the enterprise coding agent? Where an specific enterprise has is is trying to trying trying to develop its coding agent.
+
+Ayush Singh: Okay. Enterprise coding agent.
+
+Ayush Singh: Hmm. All right.
+
+Ayush Singh: Perfect. So maybe the answers which we give, um, going on as well will be from the enterprise's perspective as well.
+
+Ayush Singh: All right. Now, the same developer maintains three services in three separate repositories and switches them between the day.
+
+Ayush Singh: Does the agent work on one project at a time or across multiple projects, and how does it know which project it belongs to? Answers, guys.
+
+Ayush Singh: It's a very interesting, uh, multiple of course. Okay.
+
+Ayush Singh: It it can work on multiple projects.
+
+Ayush Singh: Mm-hmm. Does the agent work on just one project?
+
+Ayush Singh: Without mentioning explicitly, works on multiple. Can work on multiple.
+
+Ayush Singh: All right. So how does it know which project it belongs to?
+
+Ayush Singh: May work if we specify explicitly. Agent analysis.
+
+Ayush Singh: All right. Use need to mention.
+
+Ayush Singh: Toggle between the service. Can create multiple parallel sessions through MD file by repo name.
+
+Ayush Singh: How does Claude actually identify your, uh, or or or maybe some other, um, I mean, it differentiates session. How do how does it does it?
+
+Ayush Singh: Multiple with one main agent and multiple sub agent if you can configure it right. Okay.
+
+Ayush Singh: Keep separate folders for each project. All right.
+
+Ayush Singh: Yeah.
+
+Ayush Singh: Yes, there is some mechanism of configuration. Contracts.
+
+Ayush Singh: Yes. Contracts.
+
+Ayush Singh: Or work trees in separate chats in a Claude different chat. Yeah.
+
+Ayush Singh: Okay.
+
+Ayush Singh: Anyone else?
+
+Ayush Singh: Oh, sorry, sorry. Yeah.
+
+Ayush Singh: But the question is, how does it know which project a task belongs to? If you're developing an enterprise coding agent, how do we separate it out?
+
+Ayush Singh: That's the biggest question.
+
+Ayush Singh: You can talk about the JSON file. So in maybe let's let's name our coding agent as .trn turn.
+
+Ayush Singh: And, uh, maybe in the the way .claude stores for every chat session, it stores a different different in different different folder. Similarly, we can adopt the similar mindset.
+
+Ayush Singh: Condition to there will be some, uh, intricacies which we'll work towards. But yeah, I think a separate folders structure in our root directory of our coding agents, ideally.
+
+Ayush Singh: Yeah. Perfect.
+
+Ayush Singh: Uh, which is ultimately agents or MD and things like that. But yeah, ultimately for our separation of the chats from the engineering perspective, I also want to have .
+
+Ayush Singh: Just like I think .claude actually has multiple folders inside that. Similarly, we want to have the same, uh, instruction.
+
+Ayush Singh: Now, the failing test calls third-party library, and the fix may depend on that library documentation which is only available online. Does our enterprise coding agent have access to the internet, and for what purposes?
+
+Ayush Singh: Very important question because this question will lead you to another problem in later stage, such as security stage.
+
+Ayush Singh: Good question, actually.
+
+Ayush Singh: Yes, uh, Jamal, there is no answer of the questions. All the answers are correct, actually, what you guys are giving.
+
+Ayush Singh: So we are just I'm just discussing those questions as well. It depends on the permission.
+
+Ayush Singh: If permission given, it can access. Yes, and also needed for searching anything on internet.
+
+Ayush Singh: Web search can be enabled with some restrictions. All right.
+
+Ayush Singh: So if we give an access to the internet, what can happen?
+
+Ayush Singh: You know, in enterprise laptops, you're not allowed to visit even chatgpt.com. They just you will get some server error or something like that.
+
+Ayush Singh: Um, in enterprise laptops. I'm not sure if you have ever used such laptops, but there was one of my student, um, and she was literally not able to open anything except what their organization's allowed.
+
+Ayush Singh: So ideally, I want to have a list of permissions. If we are talking about developing an enterprise coding agent, if I want to, you know, um, uh, I want to know.
+
+Ayush Singh: I mean, I want to restrict the, uh, sites which they must be not allowed to visited. Or even if they are not allowed to visit, then their coding agents are not also allowed to visit because that will obviously prompt a security issues.
+
+Ayush Singh: Now, what kind of security issues? Imagine from their side, we have some, uh, prompt injections.
+
+Ayush Singh: So ultimately, so we'll come to the stage nine or eight talks about security. I don't want to go deep into security in stage one, but there are obvious security issues.
+
+Ayush Singh: But ideally, when when when I want to develop a enterprise coding agent, I ideally want it to because if you are not allowed to even come on chatgpt.com, your agent should not also be allowed to come on chatgpt.com. And it should be very simplistic, uh, mechanism where you have to ask for it to search on internet where we can give multiple permissions at that stage.
+
+Ayush Singh: Ask, I mean, completely autonomous, bypass permissions, those kind of stages. Now, the a team lead wants the agent to hand its finished change to a separate review agent before a human sees it.
+
+Ayush Singh: Does the agent interact only with developers, with other agents, or with both, and how each interaction is initiated?
+
+Ayush Singh: All right.
+
+Ayush Singh: Sometimes a user would want it to, I mean, review it by itself and then share.
+
+Ayush Singh: Sometimes it wants to be in the loop. So there can be multiple, uh, uh, preferences, right?
+
+Ayush Singh: Am I correct? There can be multiple preferences.
+
+Ayush Singh: Now, if there if if there can be multiple preferences, then every chat session I in the in one chat session, I can think of one preference. In another chat session, I can I can have another preference.
+
+Ayush Singh: So there should be some mechanism of, um, what preference I need to follow into one project.
+
+Ayush Singh: Which is ideally our agents.md file. At least today, in in today's era, we have something as claude.md, I guess, where you instruct what Claude needs to do in this project, right?
+
+Ayush Singh: I mean, do you want to verify, or do you want to, um, uh, you know, um, what what is that mechanism? This question is asking a very intricate question.
+
+Ayush Singh: It's basically saying, you know what, you do not need to, uh, we do not need to decide which one to go after. But every project might have a different different different preferences.
+
+Ayush Singh: I ideally want one preference here. Similarly, three requests arrive in the same week.
+
+Ayush Singh: Fix this failing test. Review this pull request and deploy.
+
+Ayush Singh: Is the agent expected to write code, debug, test, or deploy? Which of these are in scope and which are explicitly excluded?
+
+Ayush Singh: And this will give birth to something known as software factories. But yeah, tell me.
+
+Ayush Singh: It's a very interesting question. What do you think?
+
+Ayush Singh: What do you think?
+
+Ayush Singh: Okay. Rules.
+
+Ayush Singh: Okay.
+
+Ayush Singh: What can be the first version of ours? It should be a human stable.
+
+Ayush Singh: Can we say that? It should be like a human steering it, uh, based on the prompts.
+
+Ayush Singh: Uh, it can go ahead and but it should never ever be allowed to, um, I mean, literally, uh, at least the in the deployment mode or at least merging in the main branch or at least pushing in the main branch.
+
+Ayush Singh: Hmm.
+
+Ayush Singh: Okay. Review, pre-test, wait, wait, wait.
+
+Ayush Singh: Review, pre-test, fix, test, deploy with HITL. Okay.
+
+Ayush Singh: After human validation, deployment should be done. First version, write code, debug, test, and should be handled by the human in this version.
+
+Ayush Singh: All right.
+
+Ayush Singh: Anyone else?
+
+Ayush Singh: HITL is human in the loop. Yeah, I even I was confused when when I when when I got introduced with HITL.
+
+Ayush Singh: Yeah, it's HITL. Policy strategy, TDP.
+
+Ayush Singh: Okay. There's documentation by human verification.
+
+Ayush Singh: Okay. Good thing.
+
+Ayush Singh: Now, over here, if you look at it, we are not trying to get the answers correct. We are trying to get our thoughts consolidated on what we want it to be.
+
+Ayush Singh: We will have a proper plan, proper implementation plans in the way we want to work in a bit for every stages. It's not a small, uh, stage.
+
+Ayush Singh: But a product manager describes the agent as something that helps developers. Rewrite this as a precise objective.
+
+Ayush Singh: What is the agent objective? State it so that a stranger could decide whether a given task is in the scope.
+
+Ayush Singh: We are talking about the problem specification. We talked about the environment.
+
+Ayush Singh: The second section is the if you could define that in one word. And you guys are coming from the enterprise world as well.
+
+Ayush Singh: Tell me about one sentence objective. What would that be?
+
+Ayush Singh: Don't be vague, you know.
+
+Ayush Singh: Build the code. Okay.
+
+Ayush Singh: A product manager is needed for so what can you all a product manager is describing your coding agent is something that helps the developers.
+
+Ayush Singh: You need to write this more precisely so that somebody else could understand what you're trying to build. It's a very right now, it's not much of a complex, um, uh, word.
+
+Ayush Singh: Something that helps developers. So what is that objective?
+
+Ayush Singh: Agent's objective.
+
+Ayush Singh: Okay. Exactly.
+
+Ayush Singh: No, no, guys. Now switch from the question is please understand again.
+
+Ayush Singh: A product manager describes who is a product manager. Product manager is the one who eventually figuring out what we are trying to build.
+
+Ayush Singh: What are the features it will have, etc., etc. Right?
+
+Ayush Singh: So he stated that it is about something that helps developers. I want you to think from the perspective.
+
+Ayush Singh: I want to change that statement of a from the product manager perspective. What is what is something which you are trying to develop?
+
+Ayush Singh: Mhm. Skills.
+
+Ayush Singh: Write unit cases. Build the feature around specification.
+
+Ayush Singh: Write unit test cases for the code build. Test the code.
+
+Ayush Singh: Raise a PR to the repository. Ensure that prebuilt checks are also passing.
+
+Ayush Singh: Assistant. Okay.
+
+Ayush Singh: How can we make it much more concrete? Assist in the entire software software development life cycle.
+
+Ayush Singh: Anyone else who has a better objective? It's a we cannot the only thing which I'll restrict to say is building a coding agent.
+
+Ayush Singh: Let's be explicit now. Maybe the main goal in the beginning.
+
+Ayush Singh: Okay. Amazing.
+
+Ayush Singh: Jamal.
+
+Ayush Singh: Okay. Hear hear me out.
+
+Ayush Singh: I mean, the way I would write it is build a coding agent that accepts any software engineering tasks, investigates the current repository or the entire repository, proposes and executed and executes a very bounded code changes so that whatever has been told only it is going to execute that. Run appropriate verification and present the evidence of the outcome which we are trying to do.
+
+Ayush Singh: If you remember from the last session, just saying that I pass the test and showing that you pass the test is a very different thing. So repeat once again.
+
+Ayush Singh: Build a coding agent that accepts any engineering task, investigate the current repository, proposes and executes a bounded code changes, and runs appropriate verifications and presents the evidence of the outcome which it tried to do. A task is in a scope only if it can be completed through the available repository, developmental tools, and permissions without requiring what we asked to never touch production or never I mean or maybe something which you restrict with.
+
+Ayush Singh: So basically what we are trying to say is the entire SD software developmental life cycle, right? For example, if an intern comes in, do we give it an access to production?
+
+Ayush Singh: Obviously not, right? But what we want, we want whatever available thing which he has.
+
+Ayush Singh: So if a task comes in, he should be able to work on it with whatever available. If a task requires anything outside of the scope, he or she should be able to not do it.
+
+Ayush Singh: Similarly, our agent should be able to raise the hand and say that, "Hey, listen, I can't do it." Because the the the thing for if for example, imagine it has to deploy something, it it needs some API key and you don't and you have not given the API key.
+
+Ayush Singh: The current coding agent will say, "Hey, I don't have the API key. If you put it only, then I will do it."
+
+Ayush Singh: Similarly, we want it to operate. So ideally, the precisely if I want to talk about is very simple.
+
+Ayush Singh: Anything which involves a software development life cycle. But why I did not mentioned about just simple word.
+
+Ayush Singh: I'll tell you why it is very important to just not say a simple word such as software developmental life cycle. Why it is wrong statement to be honest and I and and I will help you to correct it.
+
+Ayush Singh: You can you're completely fine to you know um yes we are trying to set a high level goal. Yes.
+
+Ayush Singh: I'll tell you why we are setting it up. You will get it in a bit once we combine everything.
+
+Ayush Singh: But yeah, it's not a it's like a ultimately what we want to develop. We are trying to concrete our vision by answering those questions.
+
+Ayush Singh: The first five questions, can we write a better objective? That's the idea.
+
+Ayush Singh: Why just writing end-to-end flow software development life cycle is not enough as a objective. If I tell you develop a coding agent that that that covers end-to-end software developmental life cycle.
+
+Ayush Singh: On the other hand, I tell you build a coding agent that will accept a task, investigate the relevant repository, proposes something, you accept, then it runs the bounded change, then it runs the verification, and then it presents the evidence of the outcome. Which one would you more likely to uh be as per my expectation?
+
+Ayush Singh: The second one. Yeah, the second one.
+
+Ayush Singh: Now, if you think about it, whenever we the the the reason why I stated this language is if I tell you a vague answer, see, first answer is also correct. Develop the software developmental life cycle and second answer is also correct.
+
+Ayush Singh: But in second one, I'm more clarity. I'm very um um you know um I'm very having very good clarity on what we want to what I want to develop.
+
+Ayush Singh: I'm I'm I'm I'm having a huge clarity. Now, the huge clarity will come if, for example, uh see Rudra, agent will not hallucinate.
+
+Ayush Singh: Agent is built to do what you tell it to do. It will if you tell it to do software development life cycle, you had something in your mind.
+
+Ayush Singh: Agents had something in your mind. Here, agent is controlling itself.
+
+Ayush Singh: The idea is how you can control the steer the agents. And I tell they say very often you should be at the top of the sitting and controlling rather than you know you telling it to do by himself.
+
+Ayush Singh: And whatever we are going to record, please know that I'm still transcribing everything. I'm going to do you will see the way I'm going to make it like a PRD kind of a document or or a simple artifacts of stage number one.
+
+Ayush Singh: All right. The agent will run on a developer's machine with a Git repository, a Python tool chain, and a terminal.
+
+Ayush Singh: What is its environment? List every system file and service it can reach.
+
+Ayush Singh: Guys, every single thing we answered very vaguely into the previous section. It yeah, it can work on repository.
+
+Ayush Singh: It can work on terminal. Let's write everything which we can think of right now.
+
+Ayush Singh: I will also tell some of my opinion. For example, a developer's laptop.
+
+Ayush Singh: That is a very basic thing. Local Git repository, right?
+
+Ayush Singh: That so that .git eventually so that it can find the work trees and all. So developer's laptop, that is one environment.
+
+Ayush Singh: So what all like that can my coding agent can access? What is the environment for my coding agent?
+
+Ayush Singh: Okay, virtual environment. All right, Python runtime and virtual environment.
+
+Ayush Singh: Show him. Okay.
+
+Ayush Singh: What all it can access?
+
+Ayush Singh: Bash, PowerShell, project folder, browsers. So Jamal, can we say approved documentation websites?
+
+Ayush Singh: Because if you're developing an enterprise, I do not want it to access. Only approved one can go in.
+
+Ayush Singh: Devansh, I'm not sure what your what what what your question is. It asks for credentials.
+
+Ayush Singh: Okay. RBAC.
+
+Ayush Singh: Okay.
+
+Ayush Singh: Terminal project folder by default, internet node and other executable runtime. All right.
+
+Ayush Singh: Previous comments history.
+
+Ayush Singh: Mhm.
+
+Ayush Singh: Any other local environment not all applications like mail. Okay.
+
+Ayush Singh: But we are developing Jamal the enterprise coding agent. I don't think that we we may be able to give it a lot of access but we may be able to able to give it access but you know there is another they they Devansh, I highly doubt if it is a theory part.
+
+Ayush Singh: If you think it's a theory part, I highly doubt that. Then you need to rewatch the previous session.
+
+Ayush Singh: It's not about the theory. Please understand if you were in the previous session, the more you will see how I convert this transcript into prompt which I wanted to be developing it.
+
+Ayush Singh: Okay. Git repo with a separate branch.
+
+Ayush Singh: Mhm. Anyone else?
+
+Ayush Singh: Context files and runtime tools.
+
+Ayush Singh: Repo folder environment variables. We can add MCP to connect with other tools.
+
+Ayush Singh: All right. Good.
+
+Ayush Singh: I think we have covered enough of it. I think uh um we can see it like a bunch of environment which we can have inside our agent, right?
+
+Ayush Singh: There can be multiple developer's laptop, local Git repository, virtual environment, source files, terminals, bash, Git history, config files, approved repositories inside an organization. These these are the kind of let's say the environments which I wanted to operate.
+
+Ayush Singh: The another one which we come to before acting, the agent must understand the state of the repository. What can it observe?
+
+Ayush Singh: Ideally almost everything.
+
+Ayush Singh: The agent can observe maybe terminal command output. It should be able to see source files and directory just under the project.
+
+Ayush Singh: So very simple questions built on top. The next question is also pretty simple.
+
+Ayush Singh: It says when fixing the bug, the agent may edit files, run commands. What can it change and which of those changes are reversible?
+
+Ayush Singh: Very good question. If it is from the last session, if you remember we had this permission.
+
+Ayush Singh: So what do we want it to do?
+
+Ayush Singh: What can it do and what it cannot and what is reversible? What is not irreversible?
+
+Ayush Singh: Mhm.
+
+Ayush Singh: Mhm. Okay.
+
+Ayush Singh: Run commands are not reversible.
+
+Ayush Singh: I will just say till the time it does not pushes anything, it's reversible.
+
+Ayush Singh: Whether it's repository files, creating temporary files, running anything, but it should not be doing anything of a delete task. Which means I would ride want it to behave.
+
+Ayush Singh: So there are a few stages where you will see RM files. But anything which which right now I just wanted to ask permission for the delete stuff.
+
+Ayush Singh: But every edit could be very reversible uh using Git differences and all. So I don't think that should be much of an issue at that point.
+
+Ayush Singh: But if it is talking about any deletion then I would ideally want to auto. So if you think about it even in cloud we have this auto permission.
+
+Ayush Singh: So based on whatever it is trying to do it should automatically figure out whether to ask or whether to take it on its own. So uh just in case I want to ensure that we are not deleting anything here.
+
+Ayush Singh: So for for example one day I went to the cloud and I said hey try to help me uh empty the uh Mac and then the uh person came and uh deleted almost everything of my codex files and I was like dude I did not say to you to do it. How do you do it?
+
+Ayush Singh: No no you just ask me to do anything. So all of that was a I mean bizarre situation and we do not want the same thing.
+
+Ayush Singh: So similarly an enterprise agent should eventually ask for almost any irreversible action. What is that irreversible action?
+
+Ayush Singh: I will leave it upon GPU to figure it out. Most probably for me it's it's it's basically deleting any such files except temporary files.
+
+Ayush Singh: Okay. Let's say if some error lies into library, for example Python library or uh for example if you see this question, the test fails only because the server uses a different Python version from the developer's laptop.
+
+Ayush Singh: What is outside the agent's control or what it should say?
+
+Ayush Singh: Good question, Madhavi. What if the agent messes up in deciding on the reversible?
+
+Ayush Singh: So there that's where we'll set up maybe contracts. So contracts should be if this and this like open code how open code does XY allow YZ allow.
+
+Ayush Singh: So we can make it very deterministic things actions. But I will tell you very honestly there is another way.
+
+Ayush Singh: So tell me one questions very it is also in the slide if you have seen the slide it is there even if you say in the rules.md file do not delete any thing which means any uh files you have written there the agents will know but it has an it will eventually end up doing through bash so you need to you are actually very correct Madhavi we need to be able to control it very deterministically rather than relying upon the agents completely agreed on that yes requirement
+
+Ayush Singh: should be pinned okay perfect the agent reports done the okay this one this one right yeah so what is outside its control it should just report the limitation see lot of coding agents try to figure it out today I do not want my coding agent to figure out and then by the end do some big mess up if there's a limited limitation come and tell me very clearly I want it to tell if it does not knows anything that's the idea I think that's that's one of
+
+Ayush Singh: the Genesis skills which I've created is tell me if you are not sure full stop do not try to just bring something of my own which I do not want that's a first and foremost behavior which you also will tell even while developing this do not understand please just make sure that you have proper idea about what we are trying to build so it will so it should flag almost anything which is outside of its control that is Q 1.11 one the agent reports done and the
+
+Ayush Singh: developer runs the test herself and they still fail what constitutes a successful outcome and who and what it is entitled to declare it if you remember the past session we we we were talking about it should always and always give an evidence it should not just say done for example if you say it cleaning clean up my codebase it should not just say okay I cleaned up my workspace no it should be it should be giving out okay what it has cleaned eventually and uh all the
+
+Ayush Singh: evidences and at least in the enterprise we want it to be logging it somewhere so that we can see right so at least the evidences should be there that the developers ask the agent to clean the codebase with no further detail the question 1.13 one three what what it should do here it should ask and clarify now Abe do you think that there is a framework of asking the right questions and clarifying the right questions or do we leave it upon Claude or these guys to figure
+
+Ayush Singh: it out okay as these questions and all see in Claude code it is dependent upon Claude their hardness right how they so we our hardness should be also something like this where our thing is right it should ask more and more questions but what we should be able to do with them we can maybe figure out some framework of when it needs to ask the questions right a deterministic framework yeah a deterministic framework for example you know there is a star framework for I mean there are
+
+Ayush Singh: multiple multiple frameworks in management and all of asking questions and even how do you ask good questions how do you follow up to more questions so there are multiple frameworks to it right similarly we can actually ask it to have maybe several frameworks adopted then ultimately we can use that or maybe we can create some skills.md file which is just responsible for uh uh if some if something is flagged vague then our model follows that skills.md file there is a hard yeah ponytail there's a hardness known
+
+Ayush Singh: as GSD which does the same a GSD I'm not sure I've never seen such hardness what can you name the full form of it oh yeah I I I know yeah okay yes we can use that hardness but yeah good I'll just put it in the transcript we'll see how that turns out too all right so at least from whatever we could superpowers Matt Peacock skills even Genesis my skills are pretty famous so let's we'll we'll use a lot of it but but right now we have
+
+Ayush Singh: done some work on stage number one and it's very very small it's you have multiple which is who decides the next and all but I want to take this stage number one whatever I can show you to build over here and then we might have a breakout room for you guys to continue the stage two stage three stage four and replicate the same way I'll build so what I'll do right now I'll share my screen and I will share you um the transcript and you can see
+
+Ayush Singh: the way I'm going to work I have a habit of not speaking when I build something but I'll try my best to speak but if if if there's anything uh which you did not should just tell me uh because obviously there's a habit so I'm I'll try my best whatever I'm doing I'll try to speak in that manner but right now it is nowhere near I think it will take at least a week or two for you to answer the questions thoughtfully with the team don't do
+
+Ayush Singh: it alone with the team do not just say coding agent to develop it create a habit of answering and putting it you won't imagine I sometimes I give a prompt for one hour to my agents which literally I'm speaking like this and I'm asking my teammate to do you agree or disagree those kind of questions but whatever you guys have stated I have recorded it over here and I'm going to put it up in the transcript so I'm going to share the screen now and I'll tell
+
+Ayush Singh: you how I'll do it let me share the screen now we are getting into the build part of whatever we could show you to build and at least the planning and then maybe starting with the milestones and maybe the introduction to the little bit of Genesis angle it was being recorded right we'll take around two to three minutes of break and then we'll start glad it is being recorded what is the coding agent which you guys are using GPT Claude I'll use Claude in this right now
+
+Ayush Singh: I'm a fan of GPT but I will use Claude yeah.

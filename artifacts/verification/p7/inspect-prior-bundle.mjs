@@ -1,0 +1,32 @@
+// Inspect the previous provisioned plan without launching, disabling, deleting or replaying it.
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { publishRecord } from '../../../dist/evidence.js';
+const json=f=>JSON.parse(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,'')),hash=f=>createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const pointer=json('.genesis/local/p7-runner.json'),bundle=pointer.bundle;
+assert.match(bundle,/^C:\\ProgramData\\EnterpriseAgentP7-[a-f0-9]{32}$/);
+const m=json(path.join(bundle,'manifest.json')),r=json(path.join(bundle,'authority/receipt.json'));
+assert.equal(m.nonce,'86ef0c6d54ed4942a3c0c78f554d796b');assert.equal(r.bundle,bundle);assert.equal(hash(path.join(bundle,'manifest.json')),r.manifestSha256);
+for(const [name,value]of Object.entries(m.files))assert.equal(hash(path.join(bundle,name)),value);
+for(const [name,value]of Object.entries(m.baseline))assert.equal(hash(path.join(bundle,'workspace',name)),value);
+for(const [name,value]of Object.entries(m.gitMetadata))assert.equal(hash(path.join(bundle,'workspace/.git',name)),value);
+assert.equal(fs.existsSync(path.join(bundle,'authority/task.sqlite')),false);assert.equal(fs.existsSync(path.join(bundle,'reports/ready.json')),false);assert.equal(fs.readdirSync(path.join(bundle,'requests')).length,0);
+const command=`$s=New-Object -ComObject Schedule.Service;$s.Connect();$t=$s.GetFolder('\\').GetTask('EnterpriseAgentP7-${m.nonce}');$d=$t.Definition;$sid=if($d.Principal.UserId -match '^S-1-5-'){$d.Principal.UserId}else{([Security.Principal.NTAccount]::new($d.Principal.UserId)).Translate([Security.Principal.SecurityIdentifier]).Value};@{sid=$sid;logonType=$d.Principal.LogonType;runLevel=$d.Principal.RunLevel;actions=$d.Actions.Count;executable=$d.Actions.Item(1).Path;arguments=$d.Actions.Item(1).Arguments;directory=$d.Actions.Item(1).WorkingDirectory;enabled=$t.Enabled;running=@($t.GetInstances(0)).Count}|ConvertTo-Json -Compress`;
+const task=JSON.parse(execFileSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-Command',command],{encoding:'utf8',windowsHide:true,timeout:15000}));
+assert.equal(task.sid,m.workerSid);assert.equal(task.logonType,3);assert.equal(task.runLevel,0);assert.equal(task.actions,1);assert.equal(task.executable,m.node);assert.equal(task.arguments,'"'+path.join(bundle,'worker.mjs')+'"');assert.equal(task.directory,bundle);assert.equal(task.running,0);
+const report={status:'unused-provisioned-prior-bundle-inspected-no-replay',bundle,nonce:m.nonce,manifestSha256:r.manifestSha256,task,requests:0,applicationStarted:false,taskModified:false,workspaceChanged:false,observedAt:new Date().toISOString()};
+if(process.argv.includes('--checker-v3')){
+  const previous=json('.genesis/local/p7-checker-v2-runner.json'),staged=previous.bundle;
+  assert.equal(staged,'C:\\ProgramData\\EnterpriseAgentP7-fd00f11e4c4444a7acd9f5d49a5f5702');
+  const mm=json(path.join(staged,'manifest.json'));assert.equal(hash(path.join(staged,'manifest.json')),previous.manifestSha256);
+  for(const [name,value]of Object.entries(mm.files))assert.equal(hash(path.join(staged,name)),value);
+  for(const [name,value]of Object.entries(mm.baseline))assert.equal(hash(path.join(staged,'workspace',name)),value);
+  for(const name of ['authority/approval.json','authority/task.sqlite','reports/ready.json'])assert.equal(fs.existsSync(path.join(staged,name)),false);
+  assert.equal(fs.readdirSync(path.join(staged,'requests')).length,0);
+  report.checkerV2={bundle:staged,manifestSha256:previous.manifestSha256,applicationStarted:false,approved:false,requests:0,unchanged:true};
+  publishRecord('.genesis/local/p7-prior-bundle-inspection-v3.json',report);
+}else publishRecord('.genesis/local/p7-prior-bundle-inspection.json',report);
+console.log(JSON.stringify(report));

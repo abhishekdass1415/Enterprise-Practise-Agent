@@ -1,0 +1,38 @@
+diff --git a/src/model.ts b/src/model.ts
+index 304ff67..fdbc77d 100644
+--- a/src/model.ts
++++ b/src/model.ts
+@@ -7,13 +7,13 @@ import { parseRepositoryProposal, type RepositoryProposal } from './repository.j
+ export type ModelConfiguration = {
+   endpoint: string; model: string; digest: string; runtimeVersion: string;
+   contextTokens: number; approvalReference: string;
+-  protocol: 'ollama-json-fixture-v1' | 'ollama-json-repository-v1';
++  protocol: 'ollama-json-fixture-v1' | 'ollama-json-repository-v1' | 'ollama-json-language-v1';
+ };
+ export type ModelMessage = { role: 'system' | 'user' | 'assistant'; content: string };
+ const proposalSchema = { type: 'object', properties: { kind: { type: 'string', enum: ['fixture-check'] }, hypothesis: { type: 'string', minLength: 1, maxLength: 4000 }, nextStep: { type: 'string', minLength: 1, maxLength: 4000 } }, required: ['kind', 'hypothesis', 'nextStep'], additionalProperties: false };
+ const object = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
+ export function modelConfiguration(value: unknown): Readonly<ModelConfiguration> {
+-  if (!object(value) || Object.keys(value).sort().join(',') !== 'approvalReference,contextTokens,digest,endpoint,model,protocol,runtimeVersion' || !['ollama-json-fixture-v1', 'ollama-json-repository-v1'].includes(value.protocol)
++  if (!object(value) || Object.keys(value).sort().join(',') !== 'approvalReference,contextTokens,digest,endpoint,model,protocol,runtimeVersion' || !['ollama-json-fixture-v1', 'ollama-json-repository-v1', 'ollama-json-language-v1'].includes(value.protocol)
+     || !['model', 'runtimeVersion', 'approvalReference'].every(k => typeof value[k] === 'string' && value[k].trim() && value[k].length <= 200)
+     || typeof value.endpoint !== 'string' || !/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(value.endpoint)
+     || Number(new URL(value.endpoint).port) > 65535 || typeof value.digest !== 'string' || !/^[a-f0-9]{64}$/.test(value.digest)
+@@ -94,6 +94,17 @@ export class LocalModel {
+       return action;
+     }, signal);
+   }
++  async proposeLanguageEdit(messages: ModelMessage[], path: string, beforeSha256: string, signal: AbortSignal): Promise<{ action: RepositoryProposal; message: ModelMessage; configuration: ModelConfiguration; fingerprint: string }> {
++    const targets = ['python/add.py', 'rust/add.rs', 'typescript/add.ts', 'c/add.c', 'cpp/add.cpp', 'csharp/Add.cs', 'java/Add.java', 'sql/fix.sql'];
++    if (this.configuration.protocol !== 'ollama-json-language-v1' || !targets.includes(path) || !/^[a-f0-9]{64}$/.test(beforeSha256)) throw new Error('Explicit language protocol and bound target/precondition required');
++    const schema = { type: 'object', properties: { kind: { type: 'string', enum: ['edit'] }, path: { type: 'string', enum: [path] },
++      beforeSha256: { type: 'string', enum: [beforeSha256] }, content: { type: 'string', maxLength: 4000 } }, required: ['kind', 'path', 'beforeSha256', 'content'], additionalProperties: false };
++    return this.generate(messages, schema, value => {
++      const action = parseRepositoryProposal(value);
++      if (action.kind !== 'edit' || action.path !== path || action.beforeSha256 !== beforeSha256) throw new Error('Language proposal scope differs');
++      return action;
++    }, signal);
++  }
+   private async generate<T>(messages: ModelMessage[], schema: unknown, parse: (value: unknown) => T, signal: AbortSignal): Promise<{ action: T; message: ModelMessage; configuration: ModelConfiguration; fingerprint: string }> {
+     if (this.busy) throw new Error('Sequential model requests only');
+     if (!Array.isArray(messages) || !messages.length || messages.length > 32 || messages.some(m => !object(m)

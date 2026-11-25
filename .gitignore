@@ -1,0 +1,12 @@
+﻿node_modules/
+dist/
+dist-test/
+coverage/
+.env
+.env.*
+!.env.example
+.genesis/local/
+.genesis/
+tools/genesis-kit/
+artifacts/p0/dependency-probe/
+artifacts/p0/local/

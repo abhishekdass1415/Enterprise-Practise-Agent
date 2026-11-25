@@ -1,0 +1,10 @@
+﻿{
+    "version":  "0.40.16",
+    "source":  "https://github.com/ollama/ollama/releases/download/v0.40.16/ollama-windows-amd64.zip",
+    "archiveSize":  1618244995,
+    "archiveSha256":  "50fcf5ad54277f2fa5d173ebfc93bcb017adbc0c9ef2314daabc96ca9e6aa64e",
+    "executableSha256":  "4ccefcbfecc50fb6526471adabbc20869dd614e29e351120b15083cb174b0b8a",
+    "installedAt":  "2026-11-16T16:50:52.9819804Z",
+    "approvalReference":  "DECISION-c54615f2",
+    "method":  "portable extraction; no installer/service/startup/PATH/machine-policy changes"
+}

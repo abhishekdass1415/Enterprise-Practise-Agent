@@ -1,0 +1,79 @@
+{
+  "name": "enterprise-practise-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "bin": {
+    "enterprise-agent": "tools/package/launch.mjs"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "docs/deployment",
+    "tools/package/launch.mjs"
+  ],
+  "bundleDependencies": [
+    "better-sqlite3",
+    "ink",
+    "react"
+  ],
+  "engines": {
+    "node": "22.x"
+  },
+  "packageManager": "npm@12.0.2",
+  "scripts": {
+    "verify:setup": "node artifacts/p0/verify-setup.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "build:package": "npm.cmd run build && node tools/package/build.mjs",
+    "verify:package": "npm.cmd run build:package && npm.cmd run build:test && node --test dist-test/test/package.integration.test.js",
+    "test:pilot": "npm.cmd run build && npm.cmd run build:test && node --test dist-test/test/pilot.integration.test.js artifacts/verification/p7/qualification.test.mjs",
+    "verify:pilot": "npm.cmd run test:pilot && node artifacts/verification/p7/verify-pilot.mjs",
+    "test:solo-pilot": "npm.cmd run build:test && node --test dist-test/test/support/solo-profile.test.js artifacts/verification/p7/solo-evaluation.test.mjs artifacts/verification/p7/solo-actions.test.mjs artifacts/verification/p7/repeat.test.mjs && node artifacts/verification/p7/run-solo-checker-tests.mjs",
+    "verify:solo-pilot": "npm.cmd run test:solo-pilot && node artifacts/verification/p7/repeat-records.mjs evaluate",
+    "demo:pilot": "node artifacts/verification/p7/pilot-records.mjs start-agent",
+    "build:test": "tsc -p tsconfig.test.json",
+    "test:flow": "npm.cmd run build:test && node --test dist-test/test/task.test.js dist-test/test/authority.test.js dist-test/test/ui.test.js",
+    "test:context": "npm.cmd run build:test && node --test dist-test/test/context.test.js",
+    "verify:repository": "npm.cmd run build:test && node artifacts/verification/p5/verify-repository.mjs",
+    "demo:repository": "node dist/cli.js --repository-demo",
+    "demo:repository:negative": "node dist/cli.js --repository-negative-demo",
+    "demo:repository:refresh": "node dist/cli.js --repository-refresh-demo",
+    "test:repository:negative": "npm.cmd run build:test && node artifacts/verification/p5/run-negative-tests.mjs",
+    "test:model": "npm.cmd run build:test && node --test dist-test/test/model.test.js",
+    "test:languages:local": "npm.cmd run build:test && node --test dist-test/test/languages.integration.test.js artifacts/verification/p6/fixtures.test.mjs",
+    "demo:languages": "node artifacts/verification/p6/run-languages.mjs",
+    "demo:languages:retry": "node artifacts/verification/p6/run-languages.mjs --startup-retry",
+    "demo:languages:json": "node artifacts/verification/p6/run-languages.mjs --json-retry",
+    "demo:languages:lease": "node artifacts/verification/p6/run-languages.mjs --lease-retry",
+    "demo:languages:policy": "node artifacts/verification/p6/run-languages.mjs --policy-retry",
+    "verify:languages": "npm.cmd run test:languages:local && node artifacts/verification/p6/verify-languages.mjs",
+    "verify:model": "npm.cmd run test:model && powershell.exe -NoProfile -File artifacts/verification/p4/inspect-runtime.ps1 && node --test dist-test/test/model.integration.test.js",
+    "test:recovery": "npm.cmd run build:test && node --test dist-test/test/recovery.test.js dist-test/test/execution.test.js",
+    "verify:windows": "npm.cmd run test:windows:local && node artifacts/verification/p3/qualification-status.mjs",
+    "test:windows:local": "npm.cmd run build && npm.cmd run build:test && node --test dist-test/test/windows.integration.test.js dist-test/test/support/job-ownership.test.js dist-test/test/support/qualification-policy.test.js && node --test artifacts/verification/p3/dispatch-control.test.mjs",
+    "test:windows:legacy": "npm.cmd run build:test && node --test dist-test/test/support/legacy-windows-diagnostic.js",
+    "test:windows:ownership": "npm.cmd run build:test && node --test dist-test/test/support/job-ownership.test.js dist-test/test/support/qualification-policy.test.js",
+    "start": "node dist/cli.js",
+    "test:development-qualification": "npm.cmd run build && npm.cmd run build:test && node --test dist-test/test/support/development-profile.test.js dist-test/test/support/solo-profile.test.js dist-test/test/pilot.integration.test.js artifacts/verification/p7/development.test.mjs artifacts/verification/p7/qualification.test.mjs artifacts/verification/p7/repeat.test.mjs",
+    "verify:development-qualification": "npm.cmd run test:development-qualification && node artifacts/verification/p7/verify-development-qualification.mjs",
+    "demo:development-qualification": "node artifacts/verification/p7/run-development-qualification.mjs run"
+  },
+  "dependencies": {
+    "better-sqlite3": "13.2.0",
+    "ink": "8.0.0",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "typescript": "7.0.2"
+  }
+}

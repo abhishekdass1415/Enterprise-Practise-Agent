@@ -1,0 +1,11 @@
+# Repeat trial closure and cache diagnostic
+
+The pasted owner finish output and stored record confirm trial181e5679b05341749c84435ddf0216d9 closed as blocked, interrupted and ineligible. Raw interval636.476seconds is retained, rework remains unknown, and host/rules/environment observations passed. Preservation failed on the additional Python cache. No correctness pass is claimed.
+
+A read-only check found zero checker intent files in the trial. repeat-records checks workspace preservation before publishing a check intent or spawning Python; therefore the pasted failed check did not reach Python execution. Cache creation was observed at 2026-11-25T08:33:17.540Z; its timestamp header matches the current source mtime/size. These metadata do not identify a creator process.
+
+Disposable public-original controls ran outside measured workspaces at `.genesis/local/p7/cache-diagnostic-3092b843-6606-44e9-b538-031a4f404140`. The exact pinned checker/interpreter with -I -S -B generated no cache; the positive control without -B generated one. Both retained the expected original two failures/eight passes. Hashes of the actual trial source, cache and finish were unchanged after diagnostics. No model/native/timed work started.
+
+Conclusion: approved checker invocation bytecode suppression works on this baseline. A separate bytecode-enabled Python execution/import is a supported hypothesis; editor/debugger/import activity remains to confirm with the owner. Do not claim a particular application caused it without evidence. Do not delete the cache or silently relax file preservation. Identify and prevent the triggering workflow before any further timed attempt; no automatic rerun. Retain both prior interrupted trial and this closed repeat in the final accounting.
+
+Owner clarified that they only edited the file; they did not deliberately run/debug/import it. This is an operator report, not process attribution. Automatic editor/background activity remains a hypothesis. Narrow process enumeration through CIM was unavailable in the Codex execution session; fallback process listing provided no usable observation. Do not infer that no editor or Python process was running. Editor name/run-on-save workflow requested before designing an untimed reproduction; no new timer, config edit, cache deletion or installation.

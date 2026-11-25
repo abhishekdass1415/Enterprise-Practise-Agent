@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { guestProbe, guestEvents, cleanupGuestBits } from './guest-network-probes.mjs';
+const target=JSON.parse(readFileSync(resolve('tools/execution-helper/mxc-v1.0.1/wsl-target.json'),'utf8'));
+const directory=mkdtempSync(join(tmpdir(),'epa-wsl-baseline-'));
+const result=await guestProbe(target,directory,'outside');
+cleanupGuestBits(target,result.tag);
+const events=await guestEvents(target);
+const observed=Object.fromEntries(result.phases.map(phase=>[phase,events.filter(event=>event.phase===phase).map(event=>event.kind)]));
+const report={target,directory,result,observed};writeFileSync(join(directory,'baseline.json'),JSON.stringify(report,null,2));
+console.log(JSON.stringify(report,null,2));
+assert.equal(result.ipv4,true,'IPv4 guest positive baseline');assert.equal(result.ipv6,true,'IPv6 guest positive baseline');
+assert.equal(result.windows.available,true,'Native Windows DNS/BITS APIs must execute');
+for(const phase of result.phases)assert.ok(observed[phase].length,`No guest arrival for positive baseline ${phase}`);

@@ -1,0 +1,145 @@
+---
+type: research-questions
+repos: []
+flow: research (product view) → Genesis
+---
+
+# Research Questions: tern Stage 1
+
+Two parts:
+- **Part A** is what the research session will find out from prior art. Edit or cut anything.
+- **Part B** is what only you can decide. Answer inline. "Yes" accepts my recommendation (➡️).
+
+Research starts once Part B is answered.
+
+## Key Context Pointers
+
+| Agent | Where to look |
+|---|---|
+| Claude Code | `docs.claude.com/en/docs/claude-code` (settings, permissions, sandboxing, managed settings, hooks, memory) |
+| Codex CLI | `github.com/openai/codex` (approval policy, sandbox modes, `AGENTS.md`, config) |
+| OpenCode | `github.com/sst/opencode`, `opencode.ai/docs` (permissions, agents, sessions, undo) |
+| pi | `github.com/badlogic/pi-mono` → `packages/coding-agent` (minimal core, extensions) |
+| oh-my-pi | `github.com/can1357/oh-my-pi` (what it adds on top of pi) |
+
+---
+
+## Part A — Research Questions (prior art, descriptive only)
+
+1. **Project and session identity.** How does each agent decide which project a session belongs to (cwd, git root, config file)? Where does it store session history? How does it support resume and parallel sessions (worktrees)?
+2. **Project instructions.** Which instruction files does each read (`AGENTS.md`, `CLAUDE.md`…)? What is the precedence between org, user, project and directory levels? Can an org push a policy that developers cannot override?
+3. **Autonomy and permission modes.** Which modes exist (e.g. Claude Code default / acceptEdits / plan / bypass; Codex approval policy × sandbox mode; OpenCode allow / ask / deny)? How are rules written (per tool, per command pattern)? Can an org disable a mode?
+4. **Deterministic enforcement and reversibility.** What is enforced by the OS or harness (Seatbelt, Landlock, bubblewrap, hooks) and what is left to the model? How are destructive commands like `rm` caught? What undo or checkpoint features exist?
+5. **Network access.** What is the default network posture? How do domain allowlists work for web fetch and for shell commands? Is there proxy support for corporate networks?
+6. **Language-agnostic execution.** Do they run on the host shell or in a container? How do they find toolchains and virtualenvs? Is anything language-specific (LSP, test detection), or is it all plain shell?
+7. **Extension model.** How are integrations added (MCP, plugins, skills, pi extensions, custom tools)? What does pi deliberately leave out of its core? How does each integrate git hosting (CLI vs MCP vs built-in)?
+8. **Clarify and refuse.** How does each agent ask clarifying questions (question tool, plan mode)? How does it report "I can't do this" or "missing credential"?
+9. **Evidence and audit.** What does each record per session (transcripts, diffs, command output)? Is there telemetry or log export (e.g. OpenTelemetry) an org can collect?
+10. **Agent-to-agent hand-off.** How do subagents or reviewer agents get started? Who starts them (user, config, model)?
+
+---
+
+## Part B — Decisions for Ayush
+
+❓ **B1 — Objective.** Adopt this as the one-line objective?
+> tern takes a software-engineering task in a local repository, investigates it, proposes a bounded change, makes the change only within granted permissions, runs verification, and reports evidence of the outcome. A task is in scope only if it can be done with the repository, local dev tools and permissions available. Otherwise tern stops and says what is missing.
+
+➡️ Yes.
+
+---
+
+❓ **B2 — Users.** Three actors in v1: **developer** (runs tern on their laptop), **project owner / tech lead** (sets per-repo preferences in `AGENTS.md`), **platform/security team** (sets org policy developers can't override). Anyone missing?
+
+➡️ Yes, these three.
+
+---
+
+❓ **B3 — Push to main.** The transcript says "never push or merge to main". Your answer says "push to main if allowed, via connector". Pick one for v1.
+
+➡️ **v1 never pushes to the default/protected branch, whatever the config.** Branch + commit + PR only. Revisit after v1.
+
+---
+
+❓ **B4 — What is core vs connector.**
+- Core: local git (status, diff, branch, commit).
+- Connector: anything remote (push, PR, issues).
+
+➡️ Yes.
+
+---
+
+❓ **B5 — Connectors in v1.** An extension point with **zero** implementations is untested design, which is exactly the over-engineering you want to avoid. Options:
+- (a) connector interface only
+- (b) interface + **one** reference connector (GitHub)
+- (c) GitHub + GitLab
+
+➡️ **(b).** One real connector proves the interface. GitLab/Bitbucket follow the same shape later.
+
+---
+
+❓ **B6 — Autonomy modes in v1.**
+- **ask** (default): asks before edits and commands.
+- **auto-edit**: edits inside the repo freely, still asks for commands outside the safe list.
+- **No bypass mode in v1.** The org policy can cap the maximum mode.
+
+➡️ Yes.
+
+---
+
+❓ **B7 — What counts as irreversible (always ask).**
+- Deleting or overwriting a file tern did not create this session.
+- Any write outside the project folder.
+- Any network call to a domain not on the allowlist.
+- Any git op that rewrites history or touches a remote.
+
+➡️ Yes. The *mechanism* that enforces this is decided in the security stage.
+
+---
+
+❓ **B8 — Internet in v1.** Web fetch only to org-allowlisted domains. Anything else needs developer approval, and org policy can forbid even that. No open web search in v1.
+
+➡️ Yes.
+
+---
+
+❓ **B9 — Projects.** One session = one repo (the git root of the cwd). Parallel work = parallel sessions. Cross-repo tasks are out of v1. State lives under `~/.tern/projects/<repo-slug>/`.
+
+➡️ Yes. Also confirm the name: **tern**, home dir `~/.tern`, project file `.tern/` + `AGENTS.md`.
+
+---
+
+❓ **B10 — Review agent / multi-agent.** Out of v1. The developer is the reviewer.
+
+➡️ Yes, out.
+
+---
+
+❓ **B11 — Operating systems.** The transcript mentions PowerShell. v1 targets:
+
+➡️ **macOS + Linux.** Windows later. Say if your org's developers are mostly on Windows. That would flip this.
+
+---
+
+❓ **B12 — Evidence log.** v1 writes a per-session log locally (task, commands run, diffs, test output, final claim + evidence) in an exportable format. No central collection in v1.
+
+➡️ Yes. Central audit is a later stage.
+
+---
+
+❓ **B13 — Clarification.** When a request is vague, tern asks before acting. One fixed rule rather than a framework: *if the bounded change or the success check can't be stated, ask*.
+
+➡️ Yes.
+
+---
+
+❓ **B14 — Success measure for v1.** How will you know v1 works? Proposed: a set of ~10 real tasks from your org's repos (mixed languages). tern completes them with evidence, with zero unapproved irreversible actions.
+
+➡️ Yes. You or the team supply the 10 tasks.
+
+---
+
+❓ **B15 — Raw transcript.** Save the full team transcript in this folder so later sessions can read it?
+
+➡️ Yes. Drop it in as `00-transcript-stage-1.md`, or tell me to write it.
+
+

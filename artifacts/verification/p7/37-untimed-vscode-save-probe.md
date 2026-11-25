@@ -1,0 +1,7 @@
+# Untimed VS Code save probe
+
+Owner confirms VS Code and editing only. Filtered installed-extension names show Code Runner0.12.2 plus Microsoft Python, debugpy, Pylance and Python Environments. Relevant user settings show code-runner.runInTerminal=true and python.createEnvironment.trigger=off. No matching explicit run-on-save setting or repository .vscode configuration was found in the inspected locations. This does not rule out profiles, other workspace settings or background tools and does not attribute the cache to an extension.
+
+A separate disposable public-original copy was prepared at `.genesis/local/p7/vscode-save-probe-e90a0a0d-b86e-4083-80d6-257852fdf2ac/workspace/backend/services/dataset_service.py`. Initial observation: source unchanged, no cache. The inspect.mjs in that probe directory only reads metadata/hashes; it does not import or execute Python, call a model, change VS Code settings or start a trial.
+
+User reproduction: open this new copy in the same VS Code window/workflow, add only a trailing comment `# untimed save probe`, save with Ctrl+S, then run the probe's inspect.mjs in ordinary PowerShell. Do not run/debug Python or start tests for this probe. Send observation output. This discriminates whether an ordinary open/edit/save reproduces cache creation; filesystem observations still cannot identify a creator process. A nonreproduction does not disprove background activity during the earlier trial. Keep all original trial evidence intact; no new measurement should start yet.

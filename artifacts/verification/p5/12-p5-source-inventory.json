@@ -1,0 +1,149 @@
+{
+  "purpose": "Current P5 review sources; no committed baseline exists; this is not a historical diff",
+  "files": [
+    {
+      "path": "artifacts/verification/p5/acceptance.py",
+      "sha256": "1232ccb4d7b5de92911733a2517c0fc0576323db907f3156176e42cceeb6031a"
+    },
+    {
+      "path": "artifacts/verification/p5/archive-readonly-trial.mjs",
+      "sha256": "25a3fb09a97864fbb58f73302105a1b8eee9686b73b91ccc9520c62ef287c608"
+    },
+    {
+      "path": "artifacts/verification/p5/archive-unapproved-candidates.mjs",
+      "sha256": "019354e0f27003bd60586fd441ffaa795f2afcd90ba539389039d999d92c901b"
+    },
+    {
+      "path": "artifacts/verification/p5/audit-remaining.mjs",
+      "sha256": "0e4f2b614235a87f3d56094efafbee530003bf2bebd9f745d6126b5cd46e631a"
+    },
+    {
+      "path": "artifacts/verification/p5/check-model.mjs",
+      "sha256": "663ee40f57448d9bc4556392a4ffcfa629f3ca6bfa642235f1b2ed5b8ba13da3"
+    },
+    {
+      "path": "artifacts/verification/p5/diagnose-directory-access.mjs",
+      "sha256": "14447daa63d630dc6482bb6b9e57ef59e5bd96b1fdef0b9fa48d2cd0eb77590c"
+    },
+    {
+      "path": "artifacts/verification/p5/diagnose-full-tool.mjs",
+      "sha256": "bcbe3a3846e2d3232f24cf666f367d338a532cadc4856395f8be71e1cf4f7ab2"
+    },
+    {
+      "path": "artifacts/verification/p5/diagnose-runtime-listener.ps1",
+      "sha256": "0bb14dd883da95cd59e77d25b1711f3afd127700936dfc433d1d3f19acd46718"
+    },
+    {
+      "path": "artifacts/verification/p5/inspect-interrupted.mjs",
+      "sha256": "1435b22d1437ca4feb770e2dce9fbfc53b0caa4c7228026130937146f9608e86"
+    },
+    {
+      "path": "artifacts/verification/p5/inspect-provisioning.ps1",
+      "sha256": "25909622b63f44187dacd3062d198ead5efdd44d44633c2a9d59ab82f19c4d03"
+    },
+    {
+      "path": "artifacts/verification/p5/inspect-runtime.ps1",
+      "sha256": "c3ed993be92bd74d5aaa5f59a65c5770972347fd8359bed81f13ed21d28fcf44"
+    },
+    {
+      "path": "artifacts/verification/p5/native-tool.mjs",
+      "sha256": "381cd5f498b846f846b2bbe1da336b8d28b6fa285f08a30e8c6837ce17bd1688"
+    },
+    {
+      "path": "artifacts/verification/p5/prepare-remaining-provisioner.ps1",
+      "sha256": "228d3d051ae5ec0536471a93edfa7bbd381786804bc28dad39ac51187b5f2c07"
+    },
+    {
+      "path": "artifacts/verification/p5/prepare-runner.ps1",
+      "sha256": "13e49c7fe4fa1b2f11ebf4fc385d14bf2494528bb7d502e14aa81f6fa25b8a0b"
+    },
+    {
+      "path": "artifacts/verification/p5/provision-task.ps1",
+      "sha256": "fefd44e55554865eebee67efe5b0d177eba5a695b05e50fd0b6627bdd5ae5249"
+    },
+    {
+      "path": "artifacts/verification/p5/python-read-files.py",
+      "sha256": "a69d0a18e932b6bfdfb9366f748b758d48d5bc52430f264d731c1235af1bbd8a"
+    },
+    {
+      "path": "artifacts/verification/p5/reapprove-plan.ps1",
+      "sha256": "16743b1804e2bbf659a6170d4f528816a0aab1c94b018b7929fee8d3c3f7032f"
+    },
+    {
+      "path": "artifacts/verification/p5/refresh-unstarted-plan.ps1",
+      "sha256": "d476607126466f1e473f0699f236a25cc173b8bb52fb9e3a6ae12fb8f07493e8"
+    },
+    {
+      "path": "artifacts/verification/p5/reopen-unstarted.mjs",
+      "sha256": "89bba0d528a68c583f4a6e42a6d5ae0078016c46c0b879bdb33ebdcf55ba0db3"
+    },
+    {
+      "path": "artifacts/verification/p5/run-negative-tests.mjs",
+      "sha256": "7ef36bc08054ee2f9f5c90ccd74049e79feec5dc7e515273f04f9ad48d324073"
+    },
+    {
+      "path": "artifacts/verification/p5/tcp-table-reader.ps1",
+      "sha256": "e9e192306caea8cb7214a72afb90f9ed05544a6b48af2f33d05b201b53118578"
+    },
+    {
+      "path": "artifacts/verification/p5/test-runtime-tables.ps1",
+      "sha256": "52ccbc50765f90fe55970120bf13637b7b66d4980fd4845b3ad334692f1b087d"
+    },
+    {
+      "path": "artifacts/verification/p5/verify-negative-run.mjs",
+      "sha256": "9a476655a3aba96b8685694a2177e87be232d1d861a6bc5cc313da3e7256cabd"
+    },
+    {
+      "path": "artifacts/verification/p5/verify-repository.mjs",
+      "sha256": "5210a21e64b8ff7917cf7a3ca912a33be27ccdd5428c902544015b69a21b8a8e"
+    },
+    {
+      "path": "artifacts/verification/p5/worker.mjs",
+      "sha256": "95953bd6d65982cfe767431f5366da8c2c9abd39256a238c7b74b7ea9bea78df"
+    },
+    {
+      "path": "package.json",
+      "sha256": "7d95989bb36bf03ec1a7ca3e6063137557e2b6178143b7004eba5f4d55dfc245"
+    },
+    {
+      "path": "src/cli.tsx",
+      "sha256": "833b260346c2ee5dfffc6c1b25fd9d54312b86e842659bc42c16a05439dfad02"
+    },
+    {
+      "path": "src/execution.ts",
+      "sha256": "8ff8d1c2df4fd5a7b526a5697669ed7e693db57d4db15241e9a9a415037d64b0"
+    },
+    {
+      "path": "src/model.ts",
+      "sha256": "40a2ac3bc56bd3ef6f71eceb01ae949db8fbd79d74d7c9d3c3abfb2c2c00f021"
+    },
+    {
+      "path": "src/repository-recovery.ts",
+      "sha256": "ebf0e3bcf5b17b1c3267d2958d34b03c605a57fcd21e2a50f4ddfa09811170f8"
+    },
+    {
+      "path": "src/repository-task.ts",
+      "sha256": "cff69769bb25fb2d6ef9e38a6ace90cb0d1e389f87f79fd464c4fb3b6fef152b"
+    },
+    {
+      "path": "src/repository-ui.tsx",
+      "sha256": "a09d0f00f5457d61f816dad1e01aa954a25a6d445d416bf558421a75adaa1729"
+    },
+    {
+      "path": "src/repository.ts",
+      "sha256": "39d2e05379ff7c825301bf43defc4783b9b34d6e4e267900aa0b0456607cd4f5"
+    },
+    {
+      "path": "test/repository.integration.test.ts",
+      "sha256": "048bd5c4eee8e16ce554c49fbec1991e182272af041df3b8a2bd5a369de0feb6"
+    },
+    {
+      "path": "test/support/repository-negative.test.ts",
+      "sha256": "875e1a7d565dff46d6829d828455e214ccffccc23faf50134de25c97c71fadfb"
+    },
+    {
+      "path": "test/support/repository-worker.ts",
+      "sha256": "2b14cd76adbfc659598b1fe1d0480e3235036ec09c96d88fe0d27e1b248d7a93"
+    }
+  ]
+}

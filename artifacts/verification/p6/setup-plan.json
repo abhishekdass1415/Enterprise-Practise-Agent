@@ -1,0 +1,27 @@
+{
+  "purpose": "P6 development-only missing toolchains; proposed, not installed",
+  "target": "accepted Windows 11 x64 laptop",
+  "cpp": {
+    "installer": "C:\\Program Files (x86)\\Microsoft Visual Studio\\Installer\\setup.exe",
+    "installerSha256": "ffcec84bda5c630d7cc29d233ebc6ea669c2b5a437130dee8973feed51d184b9",
+    "instance": "C:\\Program Files\\Microsoft Visual Studio\\18\\Community",
+    "instanceId": "71388816",
+    "channel": "VisualStudio.18.Release",
+    "components": ["Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "Microsoft.VisualStudio.Component.Windows11SDK.26100"],
+    "effects": "Add MSVC x64/x86 compiler/linker/headers/libraries, Windows SDK 26100 and installer-required dependencies/registrations in machine locations. Record resolved versions before qualification.",
+    "constraints": ["No forced closure of running applications", "No automatic restart", "No automatic installer update", "Do not add the full recommended workload", "Fail if the pinned installer changes"]
+  },
+  "rust": {
+    "toolchain": "1.100.0-x86_64-pc-windows-msvc",
+    "profile": "minimal",
+    "rustupHome": ".genesis/local/p6/rustup",
+    "cargoHome": ".genesis/local/p6/cargo",
+    "downloadSource": "https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe",
+    "effects": "After approval and Microsoft prerequisite validation, download official Rustup and verify its published checksum, record actual bootstrapper version/hash, install the exact Rust version into these project-local tool directories.",
+    "constraints": ["No user or machine PATH modification", "No use of a moving stable/nightly toolchain alias", "No package registry downloads for fixed qualification fixtures", "No automatic prerequisite installation or silent toolchain substitution", "Missing or changed artifacts block qualification"]
+  },
+  "existingCandidates": ["Python 3.12.0 isolated copy", "Node 22.23.3 / TypeScript 7.0.2", ".NET SDK 10.0.302 / runtime 10.0.10", "direct JDK 24.0.1"],
+  "sql": {"dialect": "SQLite", "target": "new disposable local fixture.sqlite files only", "setup": "Create cases table and seed four public arithmetic rows in a new empty database", "verification": "Read-only fixed SELECT grammar; no shared/production target or arbitrary SQL authorization"},
+  "buildDefaults": "Direct fixed compiler/check commands for initial development qualification; no Cargo packages, Maven/Gradle, CMake or NuGet project restore added by default",
+  "qualification": "Setup success is not P6 completion. Pin installed artifacts and qualify actual native/model edit/check/diff for all eight languages."
+}

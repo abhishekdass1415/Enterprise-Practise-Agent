@@ -1,0 +1,61 @@
+# P5 integration progress
+
+## Latest checkpoint
+
+**Refreshed positive and negative evidence verified, 2026-11-17:** The owner-approved current-code `735150fd520c4c4a954b0c2769b5bf18` run finished verified. Independent positive/native-negative verification, 11 coordinator cases and five repository author tests passed. See [the final P5 review packet](11-p5-review-packet.md) for concrete proof and limits. Current executable gates and a separate actual human review determine completion; this note is not review approval.
+
+**Runtime observer diagnosed, 2026-11-17:** Live controls reproduced inconsistent Windows TCP state fields. The explicit P5 native-table-class observer passed IPv4/IPv6 controls, seven rejection predicates and unchanged runtime/model/cloud checks. The prepared refresh task is still approved and unstarted. See [diagnosis, limits and the updated P5 inspection/refresh command](10-runtime-state-reporting-diagnosis.md). P4's original observer is preserved unchanged; P5 still awaits the fresh run and final review.
+
+**Native cancellation/recovery passed, 2026-11-17:** Actual revision-2 approval, native cancellation, unchanged files and drained/released ownership independently verified. Explicit recovery recorded no replay and requires fresh approval. See [the result and remaining current-code positive run](09-native-cancellation-recovery-result.md). The refresh task is still unstarted; P5 remains active.
+
+**Negative paths implemented, 2026-11-17:** Eleven coordinator cases pass with explicit fixture transport; native cancellation/revised approval and a fresh current-code positive run are prepared but unapproved/unstarted. See [current implementation, limits and exact two-task provisioning handoff](08-negative-paths-and-native-handoff.md). Old positive proof is historical; P5 is not complete.
+
+**Successful integration, 2026-11-17:** The actual owner-approved `b3a8081c8b9644689ab4f942907b1fda` application run finished verified. All four executable gates passed. See [observed results and the remaining P5 coverage matrix](07-success-and-remaining-coverage.md). The consumed bundle must not be replayed. P5 remains active pending the planned negative-path integration work and final review.
+
+**2026-11-17:** The latest candidate is `b3a8081c8b9644689ab4f942907b1fda`, not either consumed trial below. Read [the current native Git correction and provisioning handoff](06-native-git-correction.md). Its integrity audit and five author test groups passed; actual application qualification remains pending. Earlier entries below are historical.
+
+The first actual native run passed all five protected-access checks and drained/cleaned up, but read-only Git status/diff failed worktree discovery before any model call/edit. Its complete evidence is preserved and reconciled. A fresh bundle with explicit approved Git roots is prepared; [current trial details and provisioning step](05-git-worktree-trial.md). The correction has passed author checks but still needs native validation. P5 remains incomplete.
+
+The setup refresh was approved and verified. The owner then confirmed they saw the plan and cancelled/quit; the two later relaunches were safely blocked by the saved cancelled record. No coding work, model call, action approval, worker or ownership ever started. [Explicit inspected reopening instructions](04-unstarted-cancellation.md) now preserve that history and present a new plan; no additional setup approval is needed.
+
+The original provisioning succeeded, but Task Scheduler returned the account name rather than the SID. The identity comparison was corrected and a narrow hash-bound setup revision is prepared; the same task remains idle and unchanged. **Current action: [approve the SID-normalization revision](03-sid-identity-correction.md)**, not repeat original provisioning. Read-only inspection confirms principal matches, zero running instances, no worker/task database, and intentionally stale old approval pending the real owner's refresh.
+
+The owner approved the isolated Python 3.12 copy in `DECISION-5895e5ca`. It has now been staged and validated: 2,363 files checked, no packages/caches copied, five author test groups passed using the actual isolated copy. The fresh protected P5 bundle is prepared but **not provisioned, approved for execution or started**. See [prepared runner/setup handoff](02-prepared-runner.md) for the exact reviewed administrator step. Older discovery notes below retain the earlier missing-runtime blocker as history; the current blocker is administrator provisioning followed by real application plan approval and native qualification.
+
+## Summary
+
+P4 was completed through Genesis after the actual owner approved its review packet in chat. P5 is active. Repository preflight, an explicit model-edit protocol, a protected runner implementation, durable task records and an Ink approval view are now implemented. **The native end-to-end task has not run and P5 is not complete.** No protected P5 bundle has been provisioned or executed.
+
+Inventory first found `C:\Python313\python.exe`, Python **3.13.5**, executable SHA256 `5341746f92483a93e44c313de830f2fba2956f0759094404a16b2fed06c9a2ed`. A real initialization test then failed: its standard library/encodings module is missing. `--version` alone did not establish usability. The existing Python **3.12.0** installation initializes successfully. The owner has been asked whether to approve copying its runtime/standard library into the isolated P5 bundle, excluding site-packages/caches; that required answer remains pending. No product interpreter was silently substituted and no runtime/package was installed or copied. The preparer now fails before staging if the selected interpreter cannot initialize.
+
+The unexecuted copy option is implemented in `prepare-runner.ps1` as explicit `-PythonSetup isolated-312`, not an automatic fallback. It pins the existing source executable (`42ac541168e97dedb9aabd8be335539fc41c682e414b9e8d137b164fb68683b0`), copies selected core binaries/license plus physical `Lib`/`DLLs` entries, excludes site-packages/caches, refuses reparse points, verifies that the copied interpreter resolves its own prefix/stdlib, and records every copied file's checksum. It neither grants AgentUser access to the employee profile nor changes the original installation. This option will not run without the actual setup answer. Preparation records intent before new bundle effects; an unfinished intent blocks blind retry.
+
+For author tests only, the working interpreter was explicitly selected through `EPA_P5_TEST_PYTHON`; this does not grant the product or AgentUser access to that user-profile installation. Final affected checks: **38 passed, zero failed/skipped**, plus TypeScript typecheck/build/test compilation. Initial run: 37 passed, one Python initialization failure; that failure remains part of the history.
+
+The approved local model also passed an actual fixed in-memory repository-protocol author check, proposing `def add(a, b): return a + b` with the exact supplied file precondition. Receipt: `.genesis/local/p5-model-author-check.json`, observed `2026-11-16T17:59:51.589Z`. This used no repository, tools or task approval and does not qualify the native integration.
+
+## Implemented boundary
+
+`src/repository.ts` defines bounded read/edit/approved-check/diff proposals, without shell commands or permission fields. It captures hashes and file identities only for explicitly selected paths, including absent files, and binds the initial preflight plan to its inventory and existing-change list. It rejects stale or tampered baseline records, stale plan approval, denied/unavailable controls, unapproved checks, edits outside scope, overlap without explicit approval, invalid Windows paths, metadata paths, case aliases, symlinks/junctions and hardlinks. The coordinator can advance known, independently observed edit effects without approving unrelated changes. This helper performs no write, Git invocation or command execution.
+
+`src/model.ts` now selects either the existing fixture protocol or explicit `ollama-json-repository-v1`, with no protocol fallback. The repository mode proposes only one `calc.py` edit with the current exact before-hash. Runtime/model checks, bounded output and cancellation remain shared.
+
+`src/repository-task.ts` and `src/repository-ui.tsx` implement a separate **qualification-only** path (`npm.cmd run demo:repository` after protected setup). An actual interactive `y` input approves the displayed bounded plan. Application-owned SQLite stores the plan, real human-input approval, model-call intent/result, native action intent/result, baseline transitions and hashed evidence. Enterprise policy/code/runtime/Git-metadata changes block continuation. One workspace lease stays held for uncertain effects. Cancellation attempts controlled interruption and preserves edits/results; existing records cannot be automatically replayed. The normal CLI's general production guard remains in place.
+
+New runner scripts (`worker.mjs`, `native-tool.mjs`, `acceptance.py`, `prepare-runner.ps1`, `provision-task.ps1`) define a fresh, dedicated P5 standard-account/native JobHost/MXC contract. It grants native writes only to `calc.py` for an edit and per-bundle scratch, keeps unrelated employee files read-only, denies network and protected authority/control/report access, and verifies immutable staged code. Each native action must demonstrate protected read/write denials. No P3 consumed bundle is reused. Setup is create-only and password-free; application task approval remains separate from administrator provisioning. These native properties are **implemented but not yet observed in a P5 run**.
+
+The fixed Python checker validates a tiny side-effect-free function AST before running four actual addition checks; it rejects imports, extra statements, decorators and type-parameter tricks. It is not an arbitrary-project test executor or eight-language qualification.
+
+`verify:repository` independently requires an actual completed, human-approved, source-bound model/native run, initial failing check, model-attributable edits, passing checks, preserved employee-file hashes, finalized evidence and released ownership. It currently fails explicitly with `Protected P5 integration bundle unavailable`; preflight/model-only author checks do not substitute for it.
+
+`test/repository.integration.test.ts` now contains five author test groups: filesystem/preflight guards; known-effect transitions; explicit model-protocol transport; the real fixed Python checker; Windows path/link rejection. Existing-change labels in these author tests remain fixture inputs. They are not end-to-end Git/native evidence. Temporary test folders are retained, not recursively deleted.
+
+## Still required for P5
+
+- Resolve the Python setup choice, pin the actual isolated runtime and stage/review a dedicated protected P5 workspace/runner. Then obtain real administrator provisioning and interactive application plan approval before the first native run.
+- Discover Git root/branch/status and Python/test environment through the qualified tool boundary. Capture genuine dirty/untracked provenance; these labels cannot come from model assertions.
+- Qualify the implemented protocol, task/approval/ownership/evidence/UI wiring against the real worker; implemented code and author tests do not establish those native outcomes.
+- Exercise the actual model/runner through a Python edit, failing check and productive repair, no-progress pause, steering/material revision, cancellation and explicit inspected resume, then produce attributable diff, test evidence and limits. Preserve unrelated existing work and ask before overlap.
+- Complete current P5 gates and final human review. Missing actual integration must fail the repository gate; preflight tests must not substitute for the end-to-end gate.
+
+The preflight helpers are not an OS isolation boundary and do not eliminate filesystem races with a concurrent hostile process. Before real repository data/action exposure, qualified native access controls and application-owned provenance remain mandatory. Production readiness stays blocked. Eight-language qualification remains P6.

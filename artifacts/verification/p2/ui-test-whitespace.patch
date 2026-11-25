@@ -1,0 +1,8 @@
+--- a/test/ui.test.tsx
++++ b/test/ui.test.tsx
+@@
+-    const before = renderToString(<TaskView state={task.snapshot()} />, { columns: 160 });
++    const before = renderToString(<TaskView state={task.snapshot()} />, { columns: 160 }).replace(/\s+/g, ' ');
+@@
+-    const after = renderToString(<TaskView state={task.snapshot()} />, { columns: 160 });
++    const after = renderToString(<TaskView state={task.snapshot()} />, { columns: 160 }).replace(/\s+/g, ' ');
