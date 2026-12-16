@@ -1,15 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign } from 'node:crypto';
 import { execFileSync, fork, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import Database from 'better-sqlite3';
 import { WorkspaceRegistry, type JobFixture } from '../../src/execution.js';
+import { createOfflineHandoffCheck } from '../../src/alpha-handoff.js';
+import { alphaFingerprint } from '../../src/alpha-plan.js';
 
 const hash = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
 const helper = resolve('tools/execution-helper/mxc-v1.0.1/job-host.exe');
@@ -22,6 +24,88 @@ function setup() {
   const path = join(directory, 'owners.sqlite'), registry = new WorkspaceRegistry(path), competitor = new WorkspaceRegistry(path);
   return { root, path, registry, competitor, lease: registry.acquire(root, 'session', 'task') };
 }
+test('signed records in an ACL-restricted Windows directory gate a fixed fixture launch', async () => {
+  const {root, path, registry, competitor, lease} = setup();
+  try {
+    const authority = join(dirname(path), 'authority');
+    mkdirSync(authority);
+    const protect = [
+      "$ErrorActionPreference='Stop'",
+      "$directory=Get-Item -LiteralPath $env:EPA_TEST_AUTHORITY",
+      '$owner=[Security.Principal.WindowsIdentity]::GetCurrent().User',
+      '$acl=New-Object System.Security.AccessControl.DirectorySecurity',
+      '$acl.SetOwner($owner)',
+      '$acl.SetAccessRuleProtection($true,$false)',
+      "foreach($id in @($owner.Value,'S-1-5-18','S-1-5-32-544')) {",
+      '  $sid=[Security.Principal.SecurityIdentifier]::new($id)',
+      "  $rule=[Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')",
+      '  $acl.AddAccessRule($rule)',
+      '}',
+      '$directory.SetAccessControl($acl)',
+      '$actual=$directory.GetAccessControl()',
+      '$rules=$actual.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])',
+      "if (!$actual.AreAccessRulesProtected -or $rules.Count -ne 3 -or @($rules | Where-Object { $_.IsInherited -or $_.IdentityReference.Value -notin @($owner.Value,'S-1-5-18','S-1-5-32-544') }).Count) { throw 'Unexpected authority ACL' }",
+    ].join('\n');
+    execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',protect],{
+      env:{...process.env,EPA_TEST_AUTHORITY:authority},stdio:'pipe',timeout:10000,
+    });
+    const signerRoot = process.env.EPA_A1_DEVELOPMENT_SIGNERS;
+    const loadSigner = (role: 'policy' | 'approval') => {
+      if (!signerRoot) return generateKeyPairSync('ed25519');
+      const privateKey = createPrivateKey(readFileSync(join(signerRoot, role + '.private.pem')));
+      const publicKey = createPublicKey(readFileSync(join(signerRoot, role + '.public.pem')));
+      assert.deepEqual(createPublicKey(privateKey).export({type:'spki',format:'der'}), publicKey.export({type:'spki',format:'der'}));
+      return {privateKey, publicKey};
+    };
+    const policyKeys = loadSigner('policy');
+    const approvalKeys = loadSigner('approval');
+    for (const [role, key] of [['policy', policyKeys.publicKey], ['approval', approvalKeys.publicKey]] as const) {
+      writeFileSync(join(authority, role + '.pem'), key.export({type:'spki',format:'pem'}), {flag:'wx'});
+    }
+    const loadTrustedKeys = () => ({
+      policy:createPublicKey(readFileSync(join(authority,'policy.pem'))),
+      approval:createPublicKey(readFileSync(join(authority,'approval.pem'))),
+    });
+    const job = fixture(['-e', "require('node:fs').writeFileSync('a1-started','yes')"]);
+    const actions = [alphaFingerprint(job)];
+    const plan = {task:'task', revision:1, planFingerprint:alphaFingerprint('fixture'), repositoryFingerprint:alphaFingerprint(root)};
+    const policy = {kind:'a1-policy-v1', allowedActions:actions};
+    const currentPolicyFingerprint = alphaFingerprint(policy);
+    const policyBytes = Buffer.from(JSON.stringify(policy));
+    const approvalBytes = Buffer.from(JSON.stringify({
+      kind:'a1-execution-approval-v1', expiresAt:Date.now()+60000,
+      scopeFingerprint:alphaFingerprint({...plan,policyFingerprint:currentPolicyFingerprint,actions}),
+    }));
+    const file = join(authority,'signed-authority.json');
+    const policySignature = sign(null,policyBytes,policyKeys.privateKey);
+    const save = (approvalSignature: Buffer) => writeFileSync(file,JSON.stringify({
+      policySignature:policySignature.toString('base64'), policy:policyBytes.toString('base64'),
+      approvalSignature:approvalSignature.toString('base64'), approval:approvalBytes.toString('base64'),
+    }));
+    const check = createOfflineHandoffCheck(loadTrustedKeys(), () => {
+      const record = JSON.parse(readFileSync(file,'utf8'));
+      return {current:plan,currentPolicyFingerprint,
+        policyRecord:{payload:Buffer.from(record.policy,'base64'),signature:Buffer.from(record.policySignature,'base64')},
+        approvalRecord:{payload:Buffer.from(record.approval,'base64'),signature:Buffer.from(record.approvalSignature,'base64')}};
+    });
+    const launch = () => {
+      check({plan,actions});
+      return lease.runJobFixture(job,new AbortController().signal);
+    };
+    save(sign(null,approvalBytes,policyKeys.privateKey));
+    assert.throws(launch,/signature/);
+    assert.equal(existsSync(join(root,'a1-started')),false);
+    const evidence = new Database(path,{readonly:true});
+    try { assert.equal((evidence.prepare('SELECT count(*) AS n FROM activity').get() as {n:number}).n,0); }
+    finally { evidence.close(); }
+    save(sign(null,approvalBytes,approvalKeys.privateKey));
+    const result = await launch();
+    assert.equal(result.status,'drained');
+    assert.equal(result.primaryExit,0);
+    assert.equal(readFileSync(join(root,'a1-started'),'utf8'),'yes');
+    lease.release();
+  } finally { registry.close(); competitor.close(); }
+});
 test('application observes actual job drain before releasing workspace; quoting preserves argv', async () => {
   const { root, registry, competitor, lease } = setup();
   try {

@@ -75,6 +75,28 @@ test('offline package installs, diagnoses, blocks native demos and uninstalls on
   const launcher=path.join(install,'node_modules/enterprise-practise-agent/tools/package/launch.mjs');
   const version=run([launcher,'--version']);assert.equal(version.status,0,version.stderr);assert.match(version.stdout,/enterprise-practise-agent 0\.1\.0/);
   const doctor=run([launcher,'--doctor']);assert.equal(doctor.status,0,doctor.stderr);assert.equal(JSON.parse(doctor.stdout).generalRepositoryExecution,'blocked');
+  const a2Evidence=path.join(state,'a2-fixture.json');
+  fs.writeFileSync(a2Evidence,JSON.stringify({
+    fixtureOnly:true,
+    observedLifecycle:{activeProcesses:0,primaryExit:0},
+    checks:[
+      {phase:'before',sourceSha256:'a'.repeat(64),checks:[false,false,false,true],exit:1},
+      {phase:'after',sourceSha256:'b'.repeat(64),checks:[true,true,true,true],exit:0},
+    ],
+  }),{flag:'wx'});
+  const a2Hash=hash(a2Evidence);
+  const a2Args=[launcher,'--inspect-a2-fixture',a2Evidence,'--sha256',a2Hash];
+  const a2=run(a2Args);
+  assert.equal(a2.status,0,a2.stderr);
+  const summary=JSON.parse(a2.stdout);
+  assert.equal(summary.currentTaskVerification,'unverified');
+  assert.deepEqual(summary.checks.map((check:{passed:number})=>check.passed),[1,4]);
+  const tampered=path.join(state,'a2-tampered.json');
+  fs.writeFileSync(tampered,fs.readFileSync(a2Evidence,'utf8')+'\n',{flag:'wx'});
+  const denied=run([launcher,'--inspect-a2-fixture',tampered,'--sha256',a2Hash]);
+  assert.equal(denied.status,1);
+  assert.match(denied.stderr,/hash differs/);
+  assert.equal(hash(a2Evidence),a2Hash);
   const normal=run([launcher]);assert.equal(normal.status,1);assert.match(normal.stderr,/General repository execution is not enabled/);
   const native=run([launcher,'--repository-demo']);assert.equal(native.status,1);assert.match(native.stderr,/development-only/);
   const fixtureDir=path.join(state,'fixture');fs.mkdirSync(fixtureDir);

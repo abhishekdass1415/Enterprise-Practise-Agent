@@ -63,7 +63,8 @@
     "start": "node dist/cli.js",
     "test:development-qualification": "npm.cmd run build && npm.cmd run build:test && node --test dist-test/test/support/development-profile.test.js dist-test/test/support/solo-profile.test.js dist-test/test/pilot.integration.test.js artifacts/verification/p7/development.test.mjs artifacts/verification/p7/qualification.test.mjs artifacts/verification/p7/repeat.test.mjs",
     "verify:development-qualification": "npm.cmd run test:development-qualification && node artifacts/verification/p7/verify-development-qualification.mjs",
-    "demo:development-qualification": "node artifacts/verification/p7/run-development-qualification.mjs run"
+    "demo:development-qualification": "node artifacts/verification/p7/run-development-qualification.mjs run",
+    "test:alpha": "npm.cmd run build:test && node --test dist-test/test/alpha.test.js dist-test/test/alpha.integration.test.js"
   },
   "dependencies": {
     "better-sqlite3": "13.2.0",

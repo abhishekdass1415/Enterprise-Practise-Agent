@@ -1,19 +1,20 @@
+import {alphaPlanSchema,validateAlphaPlan,type AlphaPlan} from './alpha-plan.js';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { parseAction, type FixtureAction } from './contracts.js';
-import { parseRepositoryProposal, type RepositoryProposal } from './repository.js';
+import { parseRepositoryProposal, repositoryPath, type RepositoryProposal } from './repository.js';
 
 // P4 proposes only synthetic actions. Application approval/execution remains separate.
 export type ModelConfiguration = {
   endpoint: string; model: string; digest: string; runtimeVersion: string;
   contextTokens: number; approvalReference: string;
-  protocol: 'ollama-json-fixture-v1' | 'ollama-json-repository-v1' | 'ollama-json-language-v1' | 'ollama-json-bounded-replacement-v1';
+  protocol: 'ollama-json-fixture-v1' | 'ollama-json-repository-v1' | 'ollama-json-language-v1' | 'ollama-json-bounded-replacement-v1' | 'ollama-json-alpha-plan-v1' | 'ollama-json-a2-python-replacement-v1';
 };
 export type ModelMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 const proposalSchema = { type: 'object', properties: { kind: { type: 'string', enum: ['fixture-check'] }, hypothesis: { type: 'string', minLength: 1, maxLength: 4000 }, nextStep: { type: 'string', minLength: 1, maxLength: 4000 } }, required: ['kind', 'hypothesis', 'nextStep'], additionalProperties: false };
 const object = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
 export function modelConfiguration(value: unknown): Readonly<ModelConfiguration> {
-  if (!object(value) || Object.keys(value).sort().join(',') !== 'approvalReference,contextTokens,digest,endpoint,model,protocol,runtimeVersion' || !['ollama-json-fixture-v1', 'ollama-json-repository-v1', 'ollama-json-language-v1', 'ollama-json-bounded-replacement-v1'].includes(value.protocol)
+  if (!object(value) || Object.keys(value).sort().join(',') !== 'approvalReference,contextTokens,digest,endpoint,model,protocol,runtimeVersion' || !['ollama-json-fixture-v1', 'ollama-json-repository-v1', 'ollama-json-language-v1', 'ollama-json-bounded-replacement-v1', 'ollama-json-alpha-plan-v1', 'ollama-json-a2-python-replacement-v1'].includes(value.protocol)
     || !['model', 'runtimeVersion', 'approvalReference'].every(k => typeof value[k] === 'string' && value[k].trim() && value[k].length <= 200)
     || typeof value.endpoint !== 'string' || !/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(value.endpoint)
     || Number(new URL(value.endpoint).port) > 65535 || typeof value.digest !== 'string' || !/^[a-f0-9]{64}$/.test(value.digest)
@@ -110,11 +111,27 @@ export class LocalModel {
       return action;
     }, signal);
   }
-  async proposeReplacement(messages: ModelMessage[], path: string, beforeSha256: string, source: string, signal: AbortSignal, exactBefore?: string): Promise<{ action: RepositoryProposal; message: ModelMessage; configuration: ModelConfiguration; fingerprint: string }> {
-    if (this.configuration.protocol !== 'ollama-json-bounded-replacement-v1' || path !== 'backend/services/dataset_service.py'
+  async proposeReplacement(messages: ModelMessage[], path: string, beforeSha256: string, source: string, signal: AbortSignal, exactBefore?: string, renderReplacement?: (choice: string) => string): Promise<{ action: RepositoryProposal; message: ModelMessage; configuration: ModelConfiguration; fingerprint: string }> {
+    const permittedTarget = this.configuration.protocol === 'ollama-json-bounded-replacement-v1'
+      ? path === 'backend/services/dataset_service.py'
+      : this.configuration.protocol === 'ollama-json-a2-python-replacement-v1' && repositoryPath(path).endsWith('.py');
+    if (!permittedTarget
       || typeof source !== 'string' || Buffer.byteLength(source) > 65536 || !/^[a-f0-9]{64}$/.test(beforeSha256)
       || createHash('sha256').update(source).digest('hex') !== beforeSha256) throw new Error('Explicit bounded replacement protocol and current source binding required');
     if (exactBefore !== undefined && (!exactBefore || exactBefore.length > 2000 || source.split(exactBefore).length !== 2)) throw new Error('Exact replacement anchor is missing or ambiguous');
+    if (renderReplacement) {
+      if (exactBefore === undefined) throw new Error('Replacement-only response requires a fixed anchor');
+      const schema = {type:'object',properties:{after:{type:'string',minLength:1,maxLength:4000}},required:['after'],additionalProperties:false};
+      return this.generate(messages,schema,value => {
+        if (!object(value) || Object.keys(value).length!==1 || typeof value.after!=='string' ||
+            !value.after || value.after.length>4000) {
+          throw new Error('Expected one changed replacement for the fixed anchor');
+        }
+        const replacement=renderReplacement(value.after);
+        if (replacement===exactBefore) throw new Error('The model repeated the failed assignment');
+        return parseRepositoryProposal({kind:'edit',path,beforeSha256,content:source.replace(exactBefore,()=>replacement)});
+      },signal);
+    }
     const schema = { type: 'object', properties: { kind: { type: 'string', enum: ['replace'] }, path: { type: 'string', enum: [path] },
       beforeSha256: { type: 'string', enum: [beforeSha256] }, before: { type: 'string', minLength: 1, maxLength: 2000, ...(exactBefore === undefined ? {} : { enum: [exactBefore] }) }, after: { type: 'string', minLength: 1, maxLength: 4000 } },
       required: ['kind', 'path', 'beforeSha256', 'before', 'after'], additionalProperties: false };
@@ -124,6 +141,12 @@ export class LocalModel {
         || value.before === value.after || source.split(value.before).length !== 2 || (exactBefore !== undefined && value.before !== exactBefore)) throw new Error('Replacement is stale, ambiguous, unchanged or outside reviewed target');
       return parseRepositoryProposal({ kind: 'edit', path, beforeSha256, content: source.replace(value.before, () => value.after) });
     }, signal);
+  }
+  async proposeAlphaPlan(messages: ModelMessage[], tracked: string[], signal: AbortSignal): Promise<{action: AlphaPlan; message: ModelMessage; configuration: ModelConfiguration; fingerprint: string}> {
+    if(this.configuration.protocol !== 'ollama-json-alpha-plan-v1') throw new Error('Explicit alpha planning protocol required');
+    const schema=structuredClone(alphaPlanSchema) as any;
+    schema.properties.paths.items.enum=tracked;
+    return this.generate(messages,schema,value=>validateAlphaPlan(value,tracked),signal);
   }
   private async generate<T>(messages: ModelMessage[], schema: unknown, parse: (value: unknown) => T, signal: AbortSignal): Promise<{ action: T; message: ModelMessage; configuration: ModelConfiguration; fingerprint: string }> {
     if (this.busy) throw new Error('Sequential model requests only');
@@ -141,7 +164,7 @@ export class LocalModel {
       const result = await request(this.configuration.endpoint, '/api/chat', {
         model: this.configuration.model, messages: context, stream: false, think: false,
         options: { temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0, seed: 42, num_ctx: this.configuration.contextTokens,
-          num_predict: this.configuration.protocol === 'ollama-json-bounded-replacement-v1' ? 2048 : 512 },
+          num_predict: ['ollama-json-bounded-replacement-v1','ollama-json-alpha-plan-v1','ollama-json-a2-python-replacement-v1'].includes(this.configuration.protocol) ? 2048 : 512 },
         format: schema
       }, bounded);
       const action = parse(parseModelJson(result, this.configuration.model));
