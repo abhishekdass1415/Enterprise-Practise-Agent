@@ -1,12 +1,12 @@
 # Project handoff
 
-Updated December 16, 2026. Workspace `E:\Enterprise Practise Agent`.
+Updated December 18, 2026. Workspace `E:\Enterprise Practise Agent`.
 
 ## Resume here
 
-**The A2 live repair passed. Formal closure remains open.** Installed Click v18 task `451498e4-cce5-4703-9a9b-c28b55f39406` requested the repair from the local model using the verified v16 failed check. The model selected the path function, the terminal displayed the exact diff, and fresh approval dispatched the qualified worker. Checks improved from 2/3 to 3/3, JobHost drained to zero, and the original source and staged Git entry were preserved.
+**A2 is complete in Genesis.** Installed Click v18 task `451498e4-cce5-4703-9a9b-c28b55f39406` requested the repair from the local model using the verified v16 failed check. The model selected the path function, the terminal displayed the exact diff, and fresh approval dispatched the qualified worker. Checks improved from 2/3 to 3/3, JobHost drained to zero, and the original source and staged Git entry were preserved.
 
-The [v18 evidence](.genesis/local/a2-public-baselines/click-v18-verified-evidence.json) links the failed check, model proposal, approval, verified result, and drain. The spent worker is disabled. The verified archive predates the paused-exit fix by two exit guards. Genesis records only the completed `A2-PROPOSAL` slice and requires attributed owner approval to reopen its locked plan. The remaining formal task should cover the installed repair path, current TypeScript, focused tests, offline packaging, and independent owner review of the retained live evidence.
+Both `A2-PROPOSAL` and `A2-REPAIR` are complete. The repair task passed TypeScript, 12 focused tests, four offline package tests, and independent owner review on December 18. The spent worker is disabled. The verified archive predates the paused-exit fix by two exit guards. [v18 evidence](.genesis/local/a2-public-baselines/click-v18-verified-evidence.json)
 
 ## Verified work
 
