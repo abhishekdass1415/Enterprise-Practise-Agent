@@ -33,6 +33,8 @@
     "build": "tsc",
     "build:package": "npm.cmd run build && node tools/package/build.mjs",
     "verify:package": "npm.cmd run build:package && npm.cmd run build:test && node --test dist-test/test/package.integration.test.js",
+    "test:a3-policy-diagnostics": "npm.cmd run build:test && node --test dist-test/test/a3-policy-diagnostics.test.js",
+    "verify:a3-windows-setup": "node tools/package/verify-a3-windows-setup.mjs",
     "test:pilot": "npm.cmd run build && npm.cmd run build:test && node --test dist-test/test/pilot.integration.test.js artifacts/verification/p7/qualification.test.mjs",
     "verify:pilot": "npm.cmd run test:pilot && node artifacts/verification/p7/verify-pilot.mjs",
     "test:solo-pilot": "npm.cmd run build:test && node --test dist-test/test/support/solo-profile.test.js artifacts/verification/p7/solo-evaluation.test.mjs artifacts/verification/p7/solo-actions.test.mjs artifacts/verification/p7/repeat.test.mjs && node artifacts/verification/p7/run-solo-checker-tests.mjs",

@@ -74,7 +74,16 @@ test('offline package installs, diagnoses, blocks native demos and uninstalls on
   const installed=run([npm,'install','--prefix',install,receipt.archive,'--offline','--ignore-scripts','--no-audit','--no-fund']);assert.equal(installed.status,0,installed.stderr);
   const launcher=path.join(install,'node_modules/enterprise-practise-agent/tools/package/launch.mjs');
   const version=run([launcher,'--version']);assert.equal(version.status,0,version.stderr);assert.match(version.stdout,/enterprise-practise-agent 0\.1\.0/);
-  const doctor=run([launcher,'--doctor']);assert.equal(doctor.status,0,doctor.stderr);assert.equal(JSON.parse(doctor.stdout).generalRepositoryExecution,'blocked');
+  const doctor=run([launcher,'--doctor']);assert.equal(doctor.status,0,doctor.stderr);
+  const diagnostics=JSON.parse(doctor.stdout);
+  assert.equal(diagnostics.generalRepositoryExecution,'blocked');
+  assert.ok(['blocked','incomplete'].includes(diagnostics.status));
+  assert.equal(typeof diagnostics.policy.reason,'string');
+  assert.equal(typeof diagnostics.policy.nextStep,'string');
+  const invalidDoctor=run([launcher,'--doctor','--worker-profile','A3-SYNTHETIC-SECRET-CANARY']);
+  assert.equal(invalidDoctor.status,1);
+  assert.equal(JSON.parse(invalidDoctor.stdout).status,'blocked');
+  assert.doesNotMatch(invalidDoctor.stdout,/A3-SYNTHETIC-SECRET-CANARY/);
   const a2Evidence=path.join(state,'a2-fixture.json');
   fs.writeFileSync(a2Evidence,JSON.stringify({
     fixtureOnly:true,

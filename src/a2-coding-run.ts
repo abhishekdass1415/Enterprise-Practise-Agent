@@ -3,6 +3,7 @@ import type {A2VerificationBinding} from './a2-verification.js';
 import type {KeyObject} from 'node:crypto';
 import {alphaFingerprint} from './alpha-plan.js';
 import {parseRepositoryProposal} from './repository.js';
+import {SetupBlocked} from './a3-policy.js';
 
 type EditRequest = Parameters<typeof applyIsolatedA2Edit>[0];
 type WorkerEvidence = {payload: Buffer; signature: Buffer};
@@ -40,8 +41,8 @@ export async function runA2CodingCheck(
     const evidence = await worker.verify(binding, edit.root, signal);
     signal.throwIfAborted();
     return attachIsolatedA2Verification(edit, binding, evidence, worker.evidenceKey);
-  } catch {
+  } catch(error) {
     // Preserve the isolated diff for review if the worker result is unavailable.
-    return edit;
+    return error instanceof SetupBlocked ? {...edit,setupBlocker:error.finding} : edit;
   }
 }

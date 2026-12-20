@@ -1,8 +1,16 @@
 # Project handoff
 
-Updated December 18, 2026. Workspace `E:\Enterprise Practise Agent`.
+Updated December 21, 2026. Workspace `E:\Enterprise Practise Agent`.
 
 ## Resume here
+
+**A3 policy diagnostics is complete in Genesis.** `A3-POLICY-DIAGNOSTICS` passed TypeScript, three policy diagnostics tests, four offline package tests, live Windows setup verification, and independent owner review. The installed `--doctor` checks protected organization policy, restrictive project and developer preferences, approved model identity, and worker readiness.
+
+On Windows build `26300.10075`, doctor reported ready with AgentUser signed in and blocked with AgentUser signed out. The project policy denial, model identity mismatch, and AgentUser policy write denial checks passed. The policy hash and v19 worker state matched before and after the checks. The rebuilt package matched the live archive. [Windows development guide](docs/deployment/windows-development.md) · [Local live evidence](.genesis/local/a3-windows-setup.json)
+
+Genesis is in `verify/ready` with no active task or blocker. The remaining A3 roadmap items include approved documentation sources and evidence access, export, and retention. [Windows alpha roadmap](docs/deployment/windows-alpha-roadmap.md)
+
+## A2 closure
 
 **A2 is complete in Genesis.** Installed Click v18 task `451498e4-cce5-4703-9a9b-c28b55f39406` requested the repair from the local model using the verified v16 failed check. The model selected the path function, the terminal displayed the exact diff, and fresh approval dispatched the qualified worker. Checks improved from 2/3 to 3/3, JobHost drained to zero, and the original source and staged Git entry were preserved.
 

@@ -14,7 +14,32 @@ Build using `npm.cmd run build:package`. The receipt `.genesis/local/p7-package.
 
 For a reviewed manual local installation, choose an empty destination under your control, verify the archive SHA256, and use local-prefix npm with `--offline --ignore-scripts --no-audit --no-fund`. Do not install globally or run scripts to repair missing native dependencies. Missing requirements block setup; no fallback download is authorized.
 
-The installed `enterprise-agent --version` and `enterprise-agent --doctor` commands do not invoke inference or native tools. The fixture command needs an interactive terminal inside a Git repository and a new explicitly selected state directory. It runs only synthetic checks; approvals in that fixture cannot authorize native repository changes.
+The installed `enterprise-agent --doctor` reports the machine policy status. With a selected repository and model file it reads the model service's version and model list. An optional qualified worker profile adds read-only Task Scheduler and Windows session inspection. Doctor submits no task context and starts no worker. The separate synthetic fixture command needs an interactive terminal inside a Git repository and a new explicitly selected state directory.
+
+### Installed alpha setup
+
+An administrator provisions the `PolicyJson` string at `HKLM\SOFTWARE\EnterprisePractiseAgent`. The application checks machine registry ownership and write permissions before using the value. The organization can allow model context and native worker dispatch independently. Each approved model configuration is bound by its full configuration fingerprint, including endpoint, model digest, runtime version, approval reference, context capacity, and protocol.
+
+```json
+{
+  "version": 1,
+  "modelContext": true,
+  "nativeWorker": false,
+  "modelFingerprints": ["<reviewed configuration fingerprint>"]
+}
+```
+
+An optional `.enterprise-agent-preferences.json` in the selected repository root and a file of the same name in the developer's home directory may set `modelContext` or `nativeWorker` to `false`. Omitted keys inherit the effective decision. Doctor identifies which sources contributed. A policy change after review requires a fresh session and approval.
+
+```powershell
+node .\tools\package\launch.mjs --doctor
+node .\tools\package\launch.mjs --doctor --repository <repository> --model-config <approved-config>
+node .\tools\package\launch.mjs --doctor --repository <repository> --model-config <approved-config> --worker-profile --a2-click-live-repair
+```
+
+Use a fresh, separately provisioned profile for live setup qualification. A spent profile can exercise the blocked case. For the interactive worker session case, observe the same fresh profile with AgentUser signed out and signed in. If Windows cannot inspect the session, doctor reports unknown and the workflow blocks dispatch. Keep the profile unstarted during doctor checks.
+
+The Windows evidence gate reads `.genesis/local/a3-windows-setup.json`. Retain the installed archive's `packageSha256`, `platform`, `architecture`, `node`, and `windowsBuild`. Capture the JSON from the installed doctor command in `doctor.ready`, `doctor.policyDenied`, `doctor.modelMismatch`, and `doctor.workerSignedOut`. For model mismatch, use an approved configuration with a live runtime or model identity that differs from it. For policy denial, use a test repository or developer preference that restricts model context. Record unchanged worker status as `workerBefore` and `workerAfter` with `enabled`, `running`, and `lastRun`, along with the qualified worker account's denied policy mutation as `workerPolicyMutation` with `status`, `policySha256Before`, and `policySha256After`. Keep the underlying observations for independent review.
 
 A separate operator walkthrough of the previously recorded package verified installed synthetic startup/approval, plan revision/cancellation, explicit resume with fresh approval and inspection/export while preserving source records. This is bounded fixture evidence; it does not qualify general repository execution or replace package verification for a changed build. In the terminal, `resume` creates a new plan revision for review, `approve` starts its synthetic check, and the commands prompt stays available until `quit`. Premature or duplicate approval is rejected. Whole-screen redraws, wrapped paths and generic rejection messages remain recorded readability limits.
 

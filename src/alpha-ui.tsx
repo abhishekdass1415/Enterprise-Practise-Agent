@@ -8,10 +8,13 @@ import {alphaFingerprint,alphaPlanningRequest,type AlphaPlan} from './alpha-plan
 import {AlphaStore} from './alpha-store.js';
 import {buildA2Proposal} from './a2-proposal.js';
 import {reviewA2Execution,runA2CodingCheck} from './a2-coding-run.js';
-import {LocalModel,modelConfiguration,configurationFingerprint} from './model.js';
+import {LocalModel,configurationFingerprint} from './model.js';
+import {readEffectiveSetupPolicy, requireSetupPermission, type SetupFinding} from './a3-policy.js';
+import {currentSetupPolicy, inspectSetupModel, readSetupModel, requireReady} from './a3-diagnostics.js';
 import {Sanitizer} from './evidence.js';
 type A2Host = {
-  prepare: (proposal: ReturnType<typeof buildA2Proposal>, signal: AbortSignal, proposedContent?:string) =>
+  inspect:()=>SetupFinding;
+  prepare: (proposal: ReturnType<typeof buildA2Proposal>, signal: AbortSignal, proposedContent?:string, authorizeDispatch?:()=>void) =>
     Promise<{request: Parameters<typeof runA2CodingCheck>[0]; worker: Parameters<typeof runA2CodingCheck>[1]}>;
 };
 type LiveRepair = {
@@ -25,10 +28,26 @@ type LiveRepair = {
 
 export async function startAlpha(directory:string,stateDirectory:string,configFile:string,host?:A2Host,fixturePlan?:AlphaPlan,continuation?:{task:string;mode:'restart'|'repair';evidenceSha256?:string;liveRepair?:LiveRepair}){
  if(!process.stdin.isTTY)throw new Error('Interactive review required');
- const repository=inspectAlphaRepository(directory),config=modelConfiguration(JSON.parse(fs.readFileSync(configFile,'utf8')));
+ const repository=inspectAlphaRepository(directory),config=readSetupModel(configFile);
+ const policy=readEffectiveSetupPolicy(repository.root);
+ requireSetupPermission(policy,'modelContext',config);
+ const requireCurrentModel=()=>{
+  const current=readSetupModel(configFile);
+  if(configurationFingerprint(current)!==configurationFingerprint(config))throw new Error('Model configuration changed. Start a fresh review.');
+  requireSetupPermission(currentSetupPolicy(repository.root,policy),'modelContext',current);
+  return configurationFingerprint(current);
+ };
+ const authorizeDispatch=()=>{
+  if(configurationFingerprint(readSetupModel(configFile))!==configurationFingerprint(config)) {
+   throw new Error('Model configuration changed. Start a fresh review.');
+  }
+  const current=currentSetupPolicy(repository.root,policy);
+  requireSetupPermission(current,'modelContext',config);
+  requireSetupPermission(current,'nativeWorker');
+ };
  const state=path.resolve(stateDirectory),relative=path.relative(repository.root,state);if(relative!== '..'&&!relative.startsWith('..'+path.sep)&&!path.isAbsolute(relative))throw new Error('State must be outside the repository');
  fs.mkdirSync(state,{recursive:true});const store=new AlphaStore(path.join(state,'alpha.sqlite')),task=randomUUID(),sanitizer=new Sanitizer([]);
- const model=new LocalModel(config,()=>configurationFingerprint(config));let abort=new AbortController();
+ const model=new LocalModel(config,requireCurrentModel);let abort=new AbortController();
  if(continuation){
   try {
    const previous=store.inspect(continuation.task).events;
@@ -47,7 +66,7 @@ export async function startAlpha(directory:string,stateDirectory:string,configFi
     ...(continuation.liveRepair?{failedCheck:continuation.liveRepair.checks,failedSourceSha256:continuation.liveRepair.failedSourceSha256}:{})});
   } catch(error){store.close();throw error;}
  }
- const initialBinding=fixturePlan&&{repository:repository.fingerprint,context:readAlphaContext(repository,fixturePlan.paths),model:config};
+ const initialBinding=fixturePlan&&{repository:repository.fingerprint,context:readAlphaContext(repository,fixturePlan.paths),model:config,policy:policy.fingerprint};
  const initialFingerprint=fixturePlan&&store.plan(task,1,fixturePlan,initialBinding);
  const liveRepair=continuation?.liveRepair;
  let requestedRepair=false;
@@ -65,6 +84,8 @@ export async function startAlpha(directory:string,stateDirectory:string,configFi
      abort=controller;
      setStatus('preparing');
      try {
+      authorizeDispatch();
+      requireReady(host.inspect());
       let proposedContent:string|undefined;
       let modelRepair:Awaited<ReturnType<LocalModel['proposeReplacement']>>|undefined;
       if(liveRepair){
@@ -72,10 +93,10 @@ export async function startAlpha(directory:string,stateDirectory:string,configFi
        const current=inspectAlphaRepository(directory);
        const [source]=readAlphaContext(current,[liveRepair.path]);
        if(current.fingerprint!==repository.fingerprint||!source||
-          executionProposal.baseline.files[0]?.sha256!==source.sha256||
-          configurationFingerprint(modelConfiguration(JSON.parse(fs.readFileSync(configFile,'utf8'))))!==configurationFingerprint(config)){
-        throw new Error('Repair source or model configuration changed');
+          executionProposal.baseline.files[0]?.sha256!==source.sha256){
+        throw new Error('Repair source changed');
        }
+       requireReady(await inspectSetupModel(model,controller.signal));
        requestedRepair=true;
        setMessage('Requesting a bounded repair from the approved local model…');
        if(source.content.split(liveRepair.baselineAnchor).length!==2)throw new Error('Repair baseline anchor differs');
@@ -93,7 +114,7 @@ export async function startAlpha(directory:string,stateDirectory:string,configFi
        if(modelRepair.action.kind!=='edit')throw new Error('Expected a bounded model edit');
        proposedContent=modelRepair.action.content;
       }
-      const prepared=await host.prepare(executionProposal,controller.signal,proposedContent);
+      const prepared=await host.prepare(executionProposal,controller.signal,proposedContent,authorizeDispatch);
       controller.signal.throwIfAborted();
       if(prepared.request.proposal.proposalFingerprint!==executionProposal.proposalFingerprint)throw new Error('Host returned a different proposal');
       const review=reviewA2Execution(prepared.request);
@@ -124,13 +145,16 @@ export async function startAlpha(directory:string,stateDirectory:string,configFi
      try {
       const {prepared,fingerprint:reviewed}=preparedRun;
       if(reviewA2Execution(prepared.request).fingerprint!==reviewed)throw new Error('Execution inputs changed after review');
+      authorizeDispatch();
+      requireReady(host!.inspect());
       const {revision,proposalFingerprint}=prepared.request.proposal;
       store.beginCodingExecution(task,{revision,proposalFingerprint,reviewFingerprint:reviewed});
       setMessage('Running the approved edit and check…');
       const result=await runA2CodingCheck(prepared.request,prepared.worker,controller.signal);
       store.saveCodingResult(task,{revision,proposalFingerprint,reviewFingerprint:reviewed,verification:result.verification,
         diff:result.diff,cancelRequested:controller.signal.aborted});
-      setMessage('Coding result: '+result.verification+(controller.signal.aborted?' (cancellation requested)':'')+'\n'+sanitizer.clean(result.diff));
+      setMessage('Coding result: '+result.verification+(controller.signal.aborted?' (cancellation requested)':'')+'\n'+
+        ('setupBlocker' in result?result.setupBlocker.reason+' '+result.setupBlocker.nextStep+'\n':'')+sanitizer.clean(result.diff));
      } catch(e) {
       setMessage(sanitizer.clean(String(e)));
      } finally {
@@ -146,10 +170,9 @@ export async function startAlpha(directory:string,stateDirectory:string,configFi
     if(status==='task'){if(!value.trim())throw new Error('Task required');setTask(value);setStatus('files');setMessage('Public/nonconfidential files only. Enter tracked paths separated by commas; their contents will be sent to the configured local model.');return;}
     if(value==='approve'&&plan&&status==='review'){
      if(plan.questions.length)throw new Error('Unanswered questions: '+plan.questions.join(' | ')+'. Use changes YOUR ANSWERS to request a revised plan.');
-     await model.inspectConfiguration(abort.signal);
+     requireReady(await inspectSetupModel(model,abort.signal));
      abort.signal.throwIfAborted();
-     if(alphaFingerprint(modelConfiguration(JSON.parse(fs.readFileSync(configFile,'utf8'))))!==alphaFingerprint(config))throw new Error('Model configuration changed; new review required');
-     const current={repository:inspectAlphaRepository(directory).fingerprint,context:readAlphaContext(repository,files),model:config};
+     const current={repository:inspectAlphaRepository(directory).fingerprint,context:readAlphaContext(repository,files),model:config,policy:policy.fingerprint};
      const currentFingerprint=alphaFingerprint({task,revision,plan,binding:current});
      const executionProposal=buildA2Proposal({task,revision,plan,approvedFingerprint:fingerprint,currentFingerprint,
        repository:current.repository,files:current.context});
@@ -163,7 +186,8 @@ export async function startAlpha(directory:string,stateDirectory:string,configFi
     if(fixturePlan)throw new Error('Use approve, cancel, or quit');
     const selected=status==='files'?value.split(',').map(x=>x.trim()):files;
     if(status!=='files'&&!(status==='review'&&value.startsWith('changes ')))throw new Error('Use approve, changes YOUR REQUEST, cancel, or quit');
-    const context=readAlphaContext(repository,selected);const current={repository:inspectAlphaRepository(directory).fingerprint,context,model:config};
+    requireReady(await inspectSetupModel(model,abort.signal));
+    const context=readAlphaContext(repository,selected);const current={repository:inspectAlphaRepository(directory).fingerprint,context,model:config,policy:policy.fingerprint};
     store.record(task,'planning-request',{taskText,selected,change:status==='review'?value:null});setStatus('planning');setMessage('Planning with approved local model…');abort=new AbortController();
     const change=status==='review'?value.slice('changes '.length).trim():null;
     const result=await model.proposeAlphaPlan([

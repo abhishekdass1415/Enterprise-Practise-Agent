@@ -5,7 +5,7 @@ import {alphaFingerprint} from './alpha-plan.js';
 import {createOfflineHandoffCheck} from './alpha-handoff.js';
 import {createA2WorkerClient} from './a2-worker-client.js';
 import {respondToA2Check} from './a2-worker-responder.js';
-import {observeA2WindowsFixture} from './a2-windows-observer.js';
+import {inspectA2Worker, observeA2WindowsFixture} from './a2-windows-observer.js';
 import type {buildA2Proposal} from './a2-proposal.js';
 
 type Profile = Parameters<typeof observeA2WindowsFixture>[0];
@@ -23,7 +23,8 @@ export function fixedA2InstalledHost(repository:string, profile:Profile) {
   const workerRoot = 'C:\\ProgramData\\EnterpriseAgentA1-Worker-' + profile.nonce;
   const replacementHash = publicFixture?.candidateSha256 ?? (dataset ? 'dda369fd33abc6c654d267be47d4b89850799737afed3d26f96bfb3f712fade6' : after);
   return {
-    async prepare(proposal: ReturnType<typeof buildA2Proposal>, signal: AbortSignal, proposedContent?: string) {
+    inspect:()=>inspectA2Worker(profile),
+    async prepare(proposal: ReturnType<typeof buildA2Proposal>, signal: AbortSignal, proposedContent?: string, authorizeDispatch?:()=>void) {
       signal.throwIfAborted();
       const targets = proposal.baseline.files;
       if (targets.length !== 1 || targets[0]?.path !== target || targets[0].sha256 !== baseline) {
@@ -53,6 +54,7 @@ export function fixedA2InstalledHost(repository:string, profile:Profile) {
       let approved = false;
       // The terminal calls this only from execute, after displaying the exact edit.
       const checkApproval:ReturnType<typeof createOfflineHandoffCheck> = request => {
+        authorizeDispatch?.();
         if (approved) throw new Error('Execution confirmation already used');
         const scopeFingerprint=alphaFingerprint({...current,policyFingerprint:currentPolicyFingerprint,actions});
         const approvalRecord=signed({kind:'a1-execution-approval-v1',expiresAt:Date.now()+60000,scopeFingerprint},approvalKeys.privateKey);
@@ -75,7 +77,7 @@ export function fixedA2InstalledHost(repository:string, profile:Profile) {
             const requestId=readdirSync(directories.requests)[0]?.replace(/\.json$/,'');
             if (!requestId) return pending;
             const response=respondToA2Check(directories,requestId,{binding,isolatedRoot},
-              () => observeA2WindowsFixture(profile,binding,stop),evidenceKeys.privateKey);
+              () => observeA2WindowsFixture(profile,binding,stop,authorizeDispatch),evidenceKeys.privateKey);
             // Keep the terminal alive until the observer completes its stop or inspection.
             const [result,observed]=await Promise.allSettled([pending,response]);
             if(observed.status==='rejected')throw observed.reason;

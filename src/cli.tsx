@@ -15,6 +15,19 @@ const args = process.argv.slice(2);
 const fixedClickReview = args[0] === '--a2-click-fixture-review';
 const fixedPackagingReview = args[0] === '--a2-packaging-fixture-review';
 const liveClickRepair = args[0] === '--a2-click-live-repair';
+function workerProfile(flag:string) {
+  const selected=flag==='--a2-click-fixture-review'?'--a2-click-review'
+    :flag==='--a2-packaging-fixture-review'?'--a2-packaging-review':flag;
+  return a2PublicFixtures.get(selected) ?? (selected==='--a2-dataset-review'?{
+    nonce:'5a40820cf3924bf58d7009a7c99b9e99',version:'v9',
+    payloadSha256:'9209de225fb93ec426d08fd539344d02565b737c6724a1415f4c8199e64b8896',
+    manifestSha256:'51de8d69a8465e4d47983e37c48df3c6f90e6a818f1d7a12a18ce1c1f4515a8b',
+  }:selected==='--a2-live-review'?{
+    nonce:'5a40820cf3924bf58d7009a7c99b9e99',version:'v7',
+    payloadSha256:'d3a4d7f3dfd16beff7c813a0a868900fbcdfaf5c68856fe5e52d5554d7960bd7',
+    manifestSha256:'0dc16bdeee7f9f999993ba4bd881fd3d0160735d9fb91b464740f8226b13e32d',
+  }:undefined);
+}
 function fixtureDirectory(value: string): string {
   const directory = resolve(value), info = lstatSync(directory);
   if (!info.isDirectory() || info.isSymbolicLink() || realpathSync(directory).toLowerCase() !== directory.toLowerCase()) throw new Error('Physical fixture directory required');
@@ -48,17 +61,8 @@ if(args.length===1&&args[0]==='--run-a2-live-fixture'){
  try{const {AlphaStore}=await import('./alpha-store.js');state=new AlphaStore(join(fixtureDirectory(args[2]!),'alpha.sqlite'),true);console.log(JSON.stringify(new Sanitizer([]).json(state.inspect(args[4]!))));}catch(e){console.error(String(e));process.exitCode=1;}finally{state?.close();}
 } else if(args.length===7&&(['--alpha-plan','--a2-live-review','--a2-dataset-review'].includes(args[0]!)||fixedClickReview||fixedPackagingReview||a2PublicFixtures.has(args[0]!))&&args[1]==='--repository'&&args[3]==='--state-dir'&&args[5]==='--model-config'){
  try{
-   const publicFixture=a2PublicFixtures.get(fixedClickReview?'--a2-click-review':fixedPackagingReview?'--a2-packaging-review':args[0]!);
-   const host=publicFixture?(await import('./a2-installed-host.js')).fixedA2InstalledHost(args[2]!,publicFixture)
-   :args[0]==='--a2-dataset-review'?(await import('./a2-installed-host.js')).fixedA2InstalledHost(args[2]!,{
-     nonce:'5a40820cf3924bf58d7009a7c99b9e99',version:'v9',
-     payloadSha256:'9209de225fb93ec426d08fd539344d02565b737c6724a1415f4c8199e64b8896',
-     manifestSha256:'51de8d69a8465e4d47983e37c48df3c6f90e6a818f1d7a12a18ce1c1f4515a8b',
-   }):args[0]==='--a2-live-review'?(await import('./a2-installed-host.js')).fixedA2InstalledHost(args[2]!,{
-     nonce:'5a40820cf3924bf58d7009a7c99b9e99',version:'v7',
-     payloadSha256:'d3a4d7f3dfd16beff7c813a0a868900fbcdfaf5c68856fe5e52d5554d7960bd7',
-     manifestSha256:'0dc16bdeee7f9f999993ba4bd881fd3d0160735d9fb91b464740f8226b13e32d',
-   }):undefined;
+   const profile=workerProfile(args[0]!);
+   const host=profile?(await import('./a2-installed-host.js')).fixedA2InstalledHost(args[2]!,profile):undefined;
    const fixturePlan=liveClickRepair?{
      outcome:'Repair Click filename shortening using the verified failed check.',
      paths:['src/click/utils.py'],
@@ -153,10 +157,27 @@ if(args.length===1&&args[0]==='--run-a2-live-fixture'){
   finally { task?.close(); }
 } else if (args.length === 1 && args[0] === '--version') {
   console.log('enterprise-practise-agent 0.1.0');
-} else if (args.length === 1 && args[0] === '--doctor') {
-  console.log(JSON.stringify({ status: 'development-qualification-build', node: process.version, platform: process.platform, architecture: process.arch,
-    generalRepositoryExecution: 'blocked', inference: 'separately managed; not inspected by this command',
-    nativeControls: 'require separate reviewed provisioning', telemetry: 'none', centralUpload: 'none', evidenceDeletion: 'manual reviewed action only' }));
+} else if (args[0] === '--doctor') {
+  try {
+    const profile=args.length===7 && args[5]==='--worker-profile'
+      ? args[6]==='a3-v19'?{
+        nonce:'5a40820cf3924bf58d7009a7c99b9e99',version:'v19',
+        payloadSha256:'bfab4f498bbc7d52ea5c1d3616f6ebe982522fd209a52cebd1071ad695783c95',
+        manifestSha256:'d9b0f84480a50cd334dfae5fa978236def893677260a69cac531726fb42fd4be',
+      }:workerProfile(args[6]!) : undefined;
+    if (args.length!==1 && !((args.length===5 || profile) && args[1]==='--repository' && args[3]==='--model-config')) {
+      throw new Error('Invalid doctor arguments');
+    }
+    const {diagnoseSetup}=await import('./a3-diagnostics.js');
+    const {inspectA2Worker}=await import('./a2-windows-observer.js');
+    const repository=args[2]===undefined?undefined:fixtureDirectory(args[2]);
+    console.log(JSON.stringify(await diagnoseSetup(repository,args[4],profile?()=>inspectA2Worker(profile):undefined)));
+  } catch {
+    console.log(JSON.stringify({status:'blocked',generalRepositoryExecution:'blocked',
+      reason:'Setup diagnostics could not inspect the selected repository or options.',
+      nextStep:'Use --doctor or --doctor --repository PATH --model-config FILE with an optional --worker-profile FLAG.'}));
+    process.exitCode=1;
+  }
 } else if ([5, 7].includes(args.length) && ['--inspect-fixture', '--export-fixture'].includes(args[0]!) && args[1] === '--state-dir' && args[3] === '--task'
   && args[2] && args[4] && (args[0] === '--inspect-fixture' ? args.length === 5 : args.length === 7 && args[5] === '--output-dir' && !!args[6])) {
   let store: Store | undefined;
