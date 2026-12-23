@@ -84,6 +84,12 @@ test('offline package installs, diagnoses, blocks native demos and uninstalls on
   assert.equal(invalidDoctor.status,1);
   assert.equal(JSON.parse(invalidDoctor.stdout).status,'blocked');
   assert.doesNotMatch(invalidDoctor.stdout,/A3-SYNTHETIC-SECRET-CANARY/);
+  const docsRepository=path.join(root,'docs-preview-repository');
+  assert.equal(spawnSync('git',['init','--quiet',docsRepository],{windowsHide:true,encoding:'utf8'}).status,0);
+  const deniedDocs=run([launcher,'--inspect-documentation','--repository',docsRepository,'--source','https://example.org/reference']);
+  assert.equal(deniedDocs.status,1);
+  assert.equal(deniedDocs.stdout,'');
+  assert.match(deniedDocs.stderr,/Documentation preview blocked/);
   const a2Evidence=path.join(state,'a2-fixture.json');
   fs.writeFileSync(a2Evidence,JSON.stringify({
     fixtureOnly:true,
@@ -112,13 +118,14 @@ test('offline package installs, diagnoses, blocks native demos and uninstalls on
   const fixtureDb=path.join(fixtureDir,'fixture.sqlite'),fixtureStore=new Store(fixtureDb);
   const fixtureTask=new FixtureTask(fixtureStore,new Sanitizer([]),path.join(fixtureDir,'reports'),'C:/public-synthetic-repository','fixture',()=>({allowFixtureChecks:true,sanitizationAvailable:true}));
   fixtureTask.submit('Installed package public fixture');fixtureTask.cancel();fixtureStore.close();const fixtureHash=hash(fixtureDb);
-  const inspection=run([launcher,'--inspect-fixture','--state-dir',fixtureDir,'--task',fixtureTask.snapshot().id]);assert.equal(inspection.status,0,inspection.stderr);assert.equal(JSON.parse(inspection.stdout).snapshot.phase,'cancelled');
-  const output=path.join(state,'export'),exported=run([launcher,'--export-fixture','--state-dir',fixtureDir,'--task',fixtureTask.snapshot().id,'--output-dir',output]);assert.equal(exported.status,0,exported.stderr);
-  const exportRef=JSON.parse(exported.stdout).evidence;assert.equal(hash(exportRef.path),exportRef.sha256);assert.equal(JSON.parse(fs.readFileSync(exportRef.path,'utf8')).schema,'fixture-evidence-export-v1');
+  const inspection=run([launcher,'--inspect-fixture','--state-dir',fixtureDir,'--task',fixtureTask.snapshot().id]);
+  assert.equal(inspection.status,1);assert.match(inspection.stderr,/Evidence access blocked/);assert.equal(inspection.stdout,'');
+  const output=path.join(state,'export'),exported=run([launcher,'--export-fixture','--state-dir',fixtureDir,'--task',fixtureTask.snapshot().id,'--output-dir',output]);
+  assert.equal(exported.status,1);assert.match(exported.stderr,/Evidence access blocked/);assert.equal(fs.existsSync(output),false);
   const implicitResume=run([launcher,'--resume-fixture','--state-dir',fixtureDir,'--task',fixtureTask.snapshot().id]);assert.equal(implicitResume.status,1);assert.match(implicitResume.stderr,/Explicit interactive direction/);assert.equal(hash(fixtureDb),fixtureHash);
   const prefix=fs.realpathSync(install),safeRoot=fs.realpathSync(root);assert.ok(prefix.startsWith(safeRoot+path.sep));assert.equal(fs.lstatSync(install).isSymbolicLink(),false);
   fs.writeFileSync(path.join(root,'uninstall-intent.json'),JSON.stringify({prefix,evidence,operation:'remove only disposable installed app; preserve sibling state'}));
   const removed=run([npm,'uninstall','--prefix',prefix,'enterprise-practise-agent','--offline','--ignore-scripts','--no-audit','--no-fund']);assert.equal(removed.status,0,removed.stderr);
-  assert.equal(fs.existsSync(launcher),false);assert.equal(hash(evidence),before);assert.equal(hash(fixtureDb),fixtureHash);assert.equal(hash(exportRef.path),exportRef.sha256);
+  assert.equal(fs.existsSync(launcher),false);assert.equal(hash(evidence),before);assert.equal(hash(fixtureDb),fixtureHash);
   fs.writeFileSync('.genesis/local/p7-package-verification.json',JSON.stringify({status:'offline-app-package-lifecycle-verified',observedAt:new Date().toISOString(),root,archive:receipt.archive,archiveSha256:receipt.sha256,statePreserved:true,limitations:['Development install/version/doctor/default-denial/app-only-uninstall only','Interactive cancel/resume/export and enterprise pilot qualification pending']},null,2));
 });

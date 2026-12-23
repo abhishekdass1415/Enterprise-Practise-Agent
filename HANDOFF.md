@@ -1,14 +1,22 @@
 # Project handoff
 
-Updated December 21, 2026. Workspace `E:\Enterprise Practise Agent`.
+Updated December 23, 2026. Workspace `E:\Enterprise Practise Agent`.
 
 ## Resume here
+
+**A3 is complete and this handoff is ready for a new project chat.** Genesis records `A3-POLICY-DIAGNOSTICS`, `A3-EVIDENCE-LIFECYCLE`, and `A3-DOCUMENTATION-SOURCES` as done. It is in `verify/ready` with no active task or blocker. A4 release-candidate qualification is next on the Windows alpha roadmap. Genesis has no queued A4 task yet. [Genesis plan](.genesis/PLAN.md) · [Windows alpha roadmap](docs/deployment/windows-alpha-roadmap.md)
+
+The repository contains the A3 policy diagnostics, evidence lifecycle, and approved documentation implementation and tests. Genesis state, machine-specific provisioning, and live evidence are workspace-local.
+
+## A3 closure
+
+**A3 approved documentation sources is complete in Genesis.** The task passed TypeScript, seven focused tests, four offline package tests, live Windows documentation verification, and independent owner review. The installed CLI retrieved a 2,055-character preview from the single protected `packaging-readme` source and denied an unknown ID and a project-disabled source. The live capture covered preview and denial. The planning flow requires explicit inclusion and revalidates the source before generation and approval. [Local Windows evidence](.genesis/local/a3-windows-documentation.json) · [Independent review](.genesis/evidence/A3-DOCUMENTATION-SOURCES-independent-review-bc2d21fc-dc27-4ccc-b0ac-73c4d06a490c.json)
+
+**A3 evidence lifecycle is complete in Genesis.** `A3-EVIDENCE-LIFECYCLE` passed TypeScript, eight evidence lifecycle tests, four offline package tests, live Windows evidence verification, and independent owner review. The installed CLI enforced inspection and export permissions, denied AgentUser, and preserved source database and artifact hashes. Retention reports preservation or review eligibility. [Local Windows evidence](.genesis/local/a3-windows-evidence.json) · [Independent review record](.genesis/evidence/A3-EVIDENCE-LIFECYCLE-independent-review-e0ab675e-d623-40fd-8071-2d36ea5bff16.json)
 
 **A3 policy diagnostics is complete in Genesis.** `A3-POLICY-DIAGNOSTICS` passed TypeScript, three policy diagnostics tests, four offline package tests, live Windows setup verification, and independent owner review. The installed `--doctor` checks protected organization policy, restrictive project and developer preferences, approved model identity, and worker readiness.
 
 On Windows build `26300.10075`, doctor reported ready with AgentUser signed in and blocked with AgentUser signed out. The project policy denial, model identity mismatch, and AgentUser policy write denial checks passed. The policy hash and v19 worker state matched before and after the checks. The rebuilt package matched the live archive. [Windows development guide](docs/deployment/windows-development.md) · [Local live evidence](.genesis/local/a3-windows-setup.json)
-
-Genesis is in `verify/ready` with no active task or blocker. The remaining A3 roadmap items include approved documentation sources and evidence access, export, and retention. [Windows alpha roadmap](docs/deployment/windows-alpha-roadmap.md)
 
 ## A2 closure
 

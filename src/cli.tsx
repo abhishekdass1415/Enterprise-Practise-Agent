@@ -56,9 +56,40 @@ if(args.length===1&&args[0]==='--run-a2-live-fixture'){
       checks:evidence.checks.map((item:{phase:string;checks:boolean[];sourceSha256:string;exit:number})=>
         ({phase:item.phase,passed:item.checks.filter(Boolean).length,total:item.checks.length,sourceSha256:item.sourceSha256,exit:item.exit}))},null,2));
   } catch(e) { console.error(String(e)); process.exitCode=1; }
-} else if(args.length===5&&args[0]==='--inspect-alpha'&&args[1]==='--state-dir'&&args[3]==='--task'){
- let state:import('./alpha-store.js').AlphaStore|undefined;
- try{const {AlphaStore}=await import('./alpha-store.js');state=new AlphaStore(join(fixtureDirectory(args[2]!),'alpha.sqlite'),true);console.log(JSON.stringify(new Sanitizer([]).json(state.inspect(args[4]!))));}catch(e){console.error(String(e));process.exitCode=1;}finally{state?.close();}
+} else if (args[0] === '--inspect-documentation') {
+  try {
+    if (args.length!==5 || args[1]!=='--repository' || !args[2] || args[3]!=='--source' || !args[4]) {
+      throw new Error('Select an approved documentation source ID and repository');
+    }
+    const {readEffectiveSetupPolicy}=await import('./a3-policy.js');
+    const {currentSetupPolicy}=await import('./a3-diagnostics.js');
+    const {inspectAlphaRepository}=await import('./alpha-intake.js');
+    const {retrieveDocumentation}=await import('./documentation-retrieval.js');
+    const repository=inspectAlphaRepository(args[2]);
+    const policy=readEffectiveSetupPolicy(repository.root);
+    const document=await retrieveDocumentation(policy.documentationSources,args[4],new AbortController().signal);
+    currentSetupPolicy(repository.root,policy);
+    console.log(JSON.stringify({status:'documentation-preview',...document}));
+  } catch {
+    console.error('Documentation preview blocked. Check the repository, approved source ID, and documentation connectivity.');
+    process.exitCode=1;
+  }
+} else if (['--inspect-alpha', '--inspect-fixture', '--export-alpha', '--export-fixture'].includes(args[0] ?? '')) {
+  try {
+    const exporting=args[0]!.startsWith('--export');
+    if (args[1]!=='--state-dir' || !args[2] || args[3]!=='--task' || !args[4] ||
+        (exporting ? args.length!==7 || args[5]!=='--output-dir' || !args[6] : args.length!==5)) {
+      throw new Error('Invalid evidence command');
+    }
+    const {accessLocalEvidence}=await import('./evidence-lifecycle.js');
+    console.log(JSON.stringify(accessLocalEvidence({
+      kind:args[0]!.endsWith('alpha')?'alpha':'fixture',directory:args[2],task:args[4],
+      ...(exporting ? {destination:args[6]!} : {}),
+    })));
+  } catch {
+    console.error('Evidence access blocked. Check operator authorization, approved physical paths, and task integrity.');
+    process.exitCode=1;
+  }
 } else if(args.length===7&&(['--alpha-plan','--a2-live-review','--a2-dataset-review'].includes(args[0]!)||fixedClickReview||fixedPackagingReview||a2PublicFixtures.has(args[0]!))&&args[1]==='--repository'&&args[3]==='--state-dir'&&args[5]==='--model-config'){
  try{
    const profile=workerProfile(args[0]!);
@@ -178,19 +209,6 @@ if(args.length===1&&args[0]==='--run-a2-live-fixture'){
       nextStep:'Use --doctor or --doctor --repository PATH --model-config FILE with an optional --worker-profile FLAG.'}));
     process.exitCode=1;
   }
-} else if ([5, 7].includes(args.length) && ['--inspect-fixture', '--export-fixture'].includes(args[0]!) && args[1] === '--state-dir' && args[3] === '--task'
-  && args[2] && args[4] && (args[0] === '--inspect-fixture' ? args.length === 5 : args.length === 7 && args[5] === '--output-dir' && !!args[6])) {
-  let store: Store | undefined;
-  try {
-    const directory = fixtureDirectory(args[2]); store = new Store(join(directory, 'fixture.sqlite'), { readOnly: true });
-    const sanitizer = new Sanitizer([]);
-    if (args[0] === '--inspect-fixture') {
-      const inspection = store.inspectRecovery(args[4], join(directory, 'reports'));
-      console.log(JSON.stringify(sanitizer.json({ snapshot: inspection.snapshot, issues: inspection.issues, fingerprint: inspection.fingerprint,
-        authority: 'Inspection only; no execution, reconciliation or resume approval' })));
-    } else console.log(JSON.stringify({ status: 'fixture-evidence-exported', evidence: store.exportFixture(args[4], join(directory, 'reports'), resolve(args[6]!), sanitizer) }));
-  } catch { console.error('Fixture inspection/export blocked. Check physical paths, current schema, task identity and artifact integrity. Source records preserved.'); process.exitCode = 1; }
-  finally { store?.close(); }
 } else if (args.length === 5 && args[0] === '--resume-fixture' && args[1] === '--state-dir' && args[2] && args[3] === '--task' && args[4]) {
   let store: Store | undefined;
   try {

@@ -4,6 +4,8 @@ import {closeSync, fstatSync, lstatSync, openSync, readSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {configurationFingerprint, type ModelConfiguration} from './model.js';
+import {parseEvidenceAccessPolicy} from './evidence-access-policy.js';
+import {documentationSourceId, parseDocumentationSources} from './documentation-source-policy.js';
 
 type Capability = 'modelContext' | 'nativeWorker';
 type Source = 'organization' | 'project' | 'developer';
@@ -51,7 +53,8 @@ export function readSetupJson(file:string):unknown {
 }
 
 export function resolveSetupPolicy(organization:unknown, project:unknown={}, developer:unknown={}) {
-  if (!object(organization) || Object.keys(organization).sort().join(',')!=='modelContext,modelFingerprints,nativeWorker,version'
+  if (!object(organization) || Object.keys(organization).some(key=>
+        !['modelContext','modelFingerprints','nativeWorker','version','evidence','documentationSources'].includes(key))
       || organization.version!==1 || typeof organization.modelContext!=='boolean' || typeof organization.nativeWorker!=='boolean'
       || !Array.isArray(organization.modelFingerprints) || organization.modelFingerprints.length>32
       || !organization.modelFingerprints.every(value=>typeof value==='string' && /^[a-f0-9]{64}$/.test(value))
@@ -62,20 +65,41 @@ export function resolveSetupPolicy(organization:unknown, project:unknown={}, dev
     modelContext:{allowed:organization.modelContext,sources:['organization'] as Source[]},
     nativeWorker:{allowed:organization.nativeWorker,sources:['organization'] as Source[]},
   };
+  let evidence;
+  try { evidence=parseEvidenceAccessPolicy(organization.evidence); }
+  catch { blocked('Mandatory evidence access policy is malformed.', 'Ask the administrator to repair the approved machine policy.'); }
+  let documentationSources;
+  try { documentationSources=parseDocumentationSources(organization.documentationSources); }
+  catch { blocked('Mandatory documentation source policy is malformed.', 'Ask the administrator to repair the approved machine policy.'); }
   for (const [source,value] of [['project',project],['developer',developer]] as const) {
-    if (!object(value) || Object.entries(value).some(([key,setting])=>!capabilities.some(capability=>capability===key) || setting!==false)) {
-      blocked('Invalid '+source+' preferences.', 'Use only recognized settings with false values to restrict organization policy.');
+    if (!object(value) || Object.entries(value).some(([key,setting])=>{
+      if (key==='disabledDocumentationSources') {
+        return !Array.isArray(setting) || setting.length>32 || !setting.every(documentationSourceId);
+      }
+      return setting!==false || (!capabilities.some(capability=>capability===key)
+        && !['evidenceInspect','evidenceExport','documentation'].includes(key));
+    })) {
+      blocked('Invalid '+source+' preferences.', 'Use recognized restrictions and approved source IDs.');
     }
     for (const capability of capabilities) if (value[capability]===false) {
       decisions[capability].allowed=false;
       decisions[capability].sources.push(source);
     }
+    if (value.evidenceInspect===false) evidence.inspect=false;
+    if (!evidence.inspect || value.evidenceExport===false) evidence.export=false;
+    if (value.documentation===false) documentationSources=Object.freeze([]);
+    if (Array.isArray(value.disabledDocumentationSources)) {
+      const disabled=new Set(value.disabledDocumentationSources);
+      documentationSources=Object.freeze(documentationSources.filter(entry=>!disabled.has(entry.id)));
+    }
   }
   const modelFingerprints=[...new Set(organization.modelFingerprints as string[])].sort();
   const fingerprint=createHash('sha256').update(JSON.stringify([
     organization.modelContext,organization.nativeWorker,modelFingerprints,decisions,
+    ...(organization.evidence===undefined?[]:[evidence]),
+    ...(organization.documentationSources===undefined?[]:[{documentationSources}]),
   ])).digest('hex');
-  return {decisions,modelFingerprints,fingerprint};
+  return {decisions,modelFingerprints,fingerprint,evidence,documentationSources};
 }
 
 export type EffectiveSetupPolicy = ReturnType<typeof resolveSetupPolicy>;
