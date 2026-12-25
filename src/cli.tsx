@@ -15,6 +15,7 @@ const args = process.argv.slice(2);
 const fixedClickReview = args[0] === '--a2-click-fixture-review';
 const fixedPackagingReview = args[0] === '--a2-packaging-fixture-review';
 const liveClickRepair = args[0] === '--a2-click-live-repair';
+const clickRestart = args[0] === '--a2-click-restart-review';
 function workerProfile(flag:string) {
   const selected=flag==='--a2-click-fixture-review'?'--a2-click-review'
     :flag==='--a2-packaging-fixture-review'?'--a2-packaging-review':flag;
@@ -90,7 +91,9 @@ if(args.length===1&&args[0]==='--run-a2-live-fixture'){
     console.error('Evidence access blocked. Check operator authorization, approved physical paths, and task integrity.');
     process.exitCode=1;
   }
-} else if(args.length===7&&(['--alpha-plan','--a2-live-review','--a2-dataset-review'].includes(args[0]!)||fixedClickReview||fixedPackagingReview||a2PublicFixtures.has(args[0]!))&&args[1]==='--repository'&&args[3]==='--state-dir'&&args[5]==='--model-config'){
+} else if((clickRestart
+  ? args.length===9&&args[7]==='--previous-task'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(args[8]!)
+  : args.length===7)&&(['--alpha-plan','--a2-live-review','--a2-dataset-review'].includes(args[0]!)||fixedClickReview||fixedPackagingReview||a2PublicFixtures.has(args[0]!))&&args[1]==='--repository'&&args[3]==='--state-dir'&&args[5]==='--model-config'){
  try{
    const profile=workerProfile(args[0]!);
    const host=profile?(await import('./a2-installed-host.js')).fixedA2InstalledHost(args[2]!,profile):undefined;
@@ -133,14 +136,10 @@ if(args.length===1&&args[0]==='--run-a2-live-fixture'){
    }:undefined;
    const {startAlpha}=await import('./alpha-ui.js');
    let continuation:Parameters<typeof startAlpha>[5];
-   if(args[0]==='--a2-click-restart-review'){
-     const report='C:\\ProgramData\\EnterpriseAgentA1-Worker-5a40820cf3924bf58d7009a7c99b9e99\\reports\\contained-a2-observation-v14.json';
-     const info=lstatSync(report);
-     if(!info.isFile()||info.isSymbolicLink()||info.nlink!==1||info.size>16384||
-        createHash('sha256').update(readFileSync(report)).digest('hex')!=='f49cc54dd4af5975819cd7abf7856f5f3fe6050c2e70e408a6ec55da8dc14229'){
-       throw new Error('Observed v14 cancellation drain required');
-     }
-     continuation={task:'d2eed989-1216-4f00-bebe-4bdf0e462e4e',mode:'restart'};
+   if(clickRestart){
+     const {readA2CancellationEvidence}=await import('./a2-windows-observer.js');
+     const evidenceSha256=readA2CancellationEvidence(a2PublicFixtures.get('--a2-click-cancel-review')!);
+     continuation={task:args[8]!,mode:'restart',evidenceSha256};
    }
    if(liveClickRepair||args[0]==='--a2-click-repair-review'){
      const root='C:\\ProgramData\\EnterpriseAgentA1-Worker-5a40820cf3924bf58d7009a7c99b9e99';

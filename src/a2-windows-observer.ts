@@ -18,7 +18,7 @@ export type A2PublicFixture = {
   expectedFailedChecks?: boolean[];
 };
 
-type Profile = {nonce:string; version:string; payloadSha256:string; manifestSha256:string; publicFixture?:A2PublicFixture};
+type Profile = {nonce:string; version:string; payloadSha256:string; manifestSha256:string; publicFixture?:A2PublicFixture; cooperativeCancellation?:boolean};
 
 function windowsJson(command:string):unknown {
   assert.equal(process.platform,'win32');
@@ -127,8 +127,23 @@ export function inspectA2Worker(profile:Profile):SetupFinding {
   }
 }
 
+export function readA2CancellationEvidence(profile:Profile):string {
+  assert.ok(profile.cooperativeCancellation);
+  const {root}=workerFiles(profile);
+  const report=join(root,'reports','contained-a2-observation-'+profile.version+'.json');
+  const info=lstatSync(report);
+  assert.ok(info.isFile()&&!info.isSymbolicLink()&&info.nlink===1&&info.size<16384);
+  const bytes=readFileSync(report);
+  const observation=JSON.parse(bytes.toString('utf8'));
+  assert.equal(observation.sid,workerSid);
+  assert.equal(observation.lifecycle.length,2);
+  assert.equal(observation.lifecycle[0].event,'started');
+  assert.deepEqual(observation.lifecycle[1],{event:'drained',activeProcesses:0,primaryExit:130,timedOut:false,coordinatorExited:false,cancelled:true});
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
 /** Observe a provisioned, one-use fixture. No task request supplies a command. */
-export async function observeA2WindowsFixture(profile:Profile,binding:A2VerificationBinding,signal:AbortSignal,authorizeDispatch?:()=>void) {
+export async function observeA2WindowsFixture(profile:Profile,binding:A2VerificationBinding,signal:AbortSignal,authorizeDispatch?:()=>void,recordCancellation?:(sha256:string)=>void) {
   assert.equal(binding.workerSid,workerSid);
   const dataset = profile.version==='v9';
   const publicFixture = profile.publicFixture;
@@ -137,7 +152,7 @@ export async function observeA2WindowsFixture(profile:Profile,binding:A2Verifica
   const report = join(root,'reports','contained-a2-observation-'+profile.version+'.json');
   const after = join(root,publicFixture?'public-after-'+profile.version+'.py':dataset?'dataset-after-v9.py':'after.py');
   const policy = join(root,'contained-policy-'+profile.version+'.json');
-  const stopRequest = profile.version==='v14' ? join(root,'control','cancel-v14') : undefined;
+  const stopRequest = profile.cooperativeCancellation ? join(root,'control','cancel-'+profile.version) : undefined;
   const pin = () => {
     for (const file of [root,payload,manifest,after,policy,join(root,'reports')]) assert.ok(!lstatSync(file).isSymbolicLink(),'Linked fixture path');
     assert.equal(digest(payload),profile.payloadSha256);
@@ -185,14 +200,9 @@ export async function observeA2WindowsFixture(profile:Profile,binding:A2Verifica
     assert.equal(schedule('disable').enabled,false);
     if(stopRequest){
       pin();
-      const info=lstatSync(report);
-      assert.ok(info.isFile()&&!info.isSymbolicLink()&&info.nlink===1&&info.size<16384);
-      const observation=JSON.parse(readFileSync(report,'utf8'));
-      assert.equal(observation.sid,workerSid);
       assert.equal(state.lastResult,130);
-      assert.equal(observation.lifecycle.length,2);
-      assert.equal(observation.lifecycle[0].event,'started');
-      assert.deepEqual(observation.lifecycle[1],{event:'drained',activeProcesses:0,primaryExit:130,timedOut:false,coordinatorExited:false,cancelled:true});
+      const cancellationSha256=readA2CancellationEvidence(profile);
+      recordCancellation?.(cancellationSha256);
     }
     // A cancelled check cannot verify the proposed edit.
     signal.throwIfAborted();

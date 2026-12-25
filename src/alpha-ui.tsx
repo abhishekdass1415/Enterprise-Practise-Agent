@@ -16,6 +16,7 @@ import {retrieveDocumentation} from './documentation-retrieval.js';
 type RetrievedDocumentation = Awaited<ReturnType<typeof retrieveDocumentation>>;
 type A2Host = {
   inspect:()=>SetupFinding;
+  cancellationEvidence?:()=>string|undefined;
   prepare: (proposal: ReturnType<typeof buildA2Proposal>, signal: AbortSignal, proposedContent?:string, authorizeDispatch?:()=>void) =>
     Promise<{request: Parameters<typeof runA2CodingCheck>[0]; worker: Parameters<typeof runA2CodingCheck>[1]}>;
 };
@@ -62,6 +63,7 @@ export async function startAlpha(directory:string,stateDirectory:string,configFi
       !intent||intent.reviewFingerprint!==result.body.reviewFingerprint||
       intent.proposalFingerprint!==result.body.proposalFingerprint||
       plan?.binding?.repository!==repository.fingerprint||
+      (restart && (!continuation.evidenceSha256 || result.body.cancellationSha256!==continuation.evidenceSha256))||
       (continuation.liveRepair && intent.reviewFingerprint!==continuation.liveRepair.failedReview))throw new Error('Matching prior result and unchanged repository required');
    store.record(task,restart?'a2-restart-link':'a2-repair-link',{previousTask:continuation.task,previousReview:intent.reviewFingerprint,
     ...(continuation.evidenceSha256?{evidenceSha256:continuation.evidenceSha256}:{}),
@@ -175,8 +177,9 @@ export async function startAlpha(directory:string,stateDirectory:string,configFi
       store.beginCodingExecution(task,{revision,proposalFingerprint,reviewFingerprint:reviewed});
       setMessage('Running the approved edit and check…');
       const result=await runA2CodingCheck(prepared.request,prepared.worker,controller.signal);
+      const cancellationSha256=host?.cancellationEvidence?.();
       store.saveCodingResult(task,{revision,proposalFingerprint,reviewFingerprint:reviewed,verification:result.verification,
-        diff:result.diff,cancelRequested:controller.signal.aborted});
+        diff:result.diff,cancelRequested:controller.signal.aborted,...(cancellationSha256?{cancellationSha256}:{})});
       setMessage('Coding result: '+result.verification+(controller.signal.aborted?' (cancellation requested)':'')+'\n'+
         ('setupBlocker' in result?result.setupBlocker.reason+' '+result.setupBlocker.nextStep+'\n':'')+sanitizer.clean(result.diff));
      } catch(e) {

@@ -32,7 +32,7 @@ export class AlphaStore {
     .run(task,'a2-execution-intent',JSON.stringify(intent),new Date().toISOString());
   }).immediate();
  }
- saveCodingResult(task:string,result:{revision:number;proposalFingerprint:string;reviewFingerprint:string;verification:'verified'|'unverified'|'failed';diff:string;cancelRequested?:boolean}){
+ saveCodingResult(task:string,result:{revision:number;proposalFingerprint:string;reviewFingerprint:string;verification:'verified'|'unverified'|'failed';diff:string;cancelRequested?:boolean;cancellationSha256?:string}){
   this.db.transaction(()=>{
    const last=this.db.prepare('SELECT kind,body FROM alpha_events WHERE task=? ORDER BY id DESC LIMIT 1').get(task) as {kind:string;body:string}|undefined;
    const intent=last?.kind==='a2-execution-intent'?JSON.parse(last.body):null;

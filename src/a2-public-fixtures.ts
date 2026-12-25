@@ -25,9 +25,9 @@ export const a2PublicFixtures: ReadonlyMap<string, Profile> = new Map([
     },
   }],
   ['--a2-click-cancel-review', {
-    nonce, version:'v14',
-    payloadSha256:'f268289f6522c281b8d76fcebaf2d5e1865c6232199bfe13b8a6c2beeb878282',
-    manifestSha256:'47f24ef563c0a2c63caa49601249021eaf73831bc0d85bede9d4e0a1e282f96b',
+    nonce, version:'v21', cooperativeCancellation:true,
+    payloadSha256:'d342a7e642b28d4e3d71a0b9bf69d90bfe92d26fbf15756d5ae38c9fc0598433',
+    manifestSha256:'a7e7cefb7277850f7649e1339f851cfda8a162405279fd1bc76d85f394a3b29c',
     publicFixture:{
       task:'click',
       baselineSha256:'23de09f2ee50e422e7f88a664c79e9bdabf04d554f4526087e4c5a4c8ad6f653',
@@ -35,9 +35,9 @@ export const a2PublicFixtures: ReadonlyMap<string, Profile> = new Map([
     },
   }],
   ['--a2-click-restart-review', {
-    nonce, version:'v15',
-    payloadSha256:'e67f668bd1550e9ff6b51d3a299bacc6bb627170d6f7a9f1618a4c6120418991',
-    manifestSha256:'17abb116fd94a8c46e016aaf37285c695846a256ee03b646b0f122ffa6639a1a',
+    nonce, version:'v22',
+    payloadSha256:'2c0be761f673d687c0eaaa3e7cacd7df74e6f7ca22c67488b6d6f798ce7e392b',
+    manifestSha256:'a4fca863c73ef8823c085d3a92e37744f4e35a6b754d2baf6921a99071bb5c0d',
     publicFixture:{
       task:'click',
       baselineSha256:'23de09f2ee50e422e7f88a664c79e9bdabf04d554f4526087e4c5a4c8ad6f653',
@@ -66,9 +66,9 @@ export const a2PublicFixtures: ReadonlyMap<string, Profile> = new Map([
     },
   }],
   ['--a2-click-live-repair', {
-    nonce, version:'v18',
-    payloadSha256:'f286e2050cae648a81cbd6fb0c4bec1fda992f17e9bfd9d1377c40d65a4f13b9',
-    manifestSha256:'a9e304d1026bca022504ae2715b078f77cb09a982701b65d0829f7c7de4cd819',
+    nonce, version:'v20',
+    payloadSha256:'aa619027829235df859a106f16c618dcf3d1b01b8e8030e4fa475a56c2257ab7',
+    manifestSha256:'4606ac2076e4ddff4787bf1b0afd72f46c6daff2b114d074096055f88aa7ef78',
     publicFixture:{
       task:'click',
       baselineSha256:'23de09f2ee50e422e7f88a664c79e9bdabf04d554f4526087e4c5a4c8ad6f653',

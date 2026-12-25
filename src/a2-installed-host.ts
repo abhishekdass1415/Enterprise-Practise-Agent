@@ -22,8 +22,10 @@ export function fixedA2InstalledHost(repository:string, profile:Profile) {
   const baseline = publicFixture?.baselineSha256 ?? (dataset ? 'bc8285f53a42a75b25c375e122714c9f67d2cfeb5b5e719870a958bd828ca1c4' : before);
   const workerRoot = 'C:\\ProgramData\\EnterpriseAgentA1-Worker-' + profile.nonce;
   const replacementHash = publicFixture?.candidateSha256 ?? (dataset ? 'dda369fd33abc6c654d267be47d4b89850799737afed3d26f96bfb3f712fade6' : after);
+  let cancellationSha256:string|undefined;
   return {
     inspect:()=>inspectA2Worker(profile),
+    cancellationEvidence:()=>cancellationSha256,
     async prepare(proposal: ReturnType<typeof buildA2Proposal>, signal: AbortSignal, proposedContent?: string, authorizeDispatch?:()=>void) {
       signal.throwIfAborted();
       const targets = proposal.baseline.files;
@@ -77,7 +79,7 @@ export function fixedA2InstalledHost(repository:string, profile:Profile) {
             const requestId=readdirSync(directories.requests)[0]?.replace(/\.json$/,'');
             if (!requestId) return pending;
             const response=respondToA2Check(directories,requestId,{binding,isolatedRoot},
-              () => observeA2WindowsFixture(profile,binding,stop,authorizeDispatch),evidenceKeys.privateKey);
+              () => observeA2WindowsFixture(profile,binding,stop,authorizeDispatch,sha256=>{cancellationSha256=sha256;}),evidenceKeys.privateKey);
             // Keep the terminal alive until the observer completes its stop or inspection.
             const [result,observed]=await Promise.allSettled([pending,response]);
             if(observed.status==='rejected')throw observed.reason;
