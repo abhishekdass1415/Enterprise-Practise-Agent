@@ -87,6 +87,8 @@ export async function startAlpha(directory:string,stateDirectory:string,configFi
   const [preparedRun,setPreparedRun]=useState<{prepared:Awaited<ReturnType<A2Host['prepare']>>;fingerprint:string}|null>(null);
   const [preview,setPreview]=useState<RetrievedDocumentation|null>(null);
   const [included,setIncluded]=useState<RetrievedDocumentation|null>(null);
+  const [commandUnavailable,setCommandUnavailable]=useState(false);
+  const quitOnly=status==='finished'||status==='cancelled'||status==='repair-paused'||(status==='approved'&&!host);
   async function confirmDocumentation(signal:AbortSignal){
    if(!included)return null;
    try{
@@ -105,6 +107,7 @@ export async function startAlpha(directory:string,stateDirectory:string,configFi
    try{
     if(status==='executing'||status==='preparing'){return;}
     if(value==='quit'){abort.abort();if(!['approved','execution-review','cancelled','finished','repair-paused'].includes(status))store.record(task,'cancelled',{reason:'quit'});app.unmount();return;}
+    if(quitOnly){if(value.trim())setCommandUnavailable(true);return;}
     if(value===(liveRepair?'request-repair':'review-execution')&&status==='approved'&&host&&executionProposal){
      const controller=new AbortController();
      abort=controller;
@@ -189,11 +192,9 @@ export async function startAlpha(directory:string,stateDirectory:string,configFi
      }
      return;
     }
-    if(status==='repair-paused')return;
-    if(status==='finished'){setMessage('Final coding result recorded. Use quit.');return;}
     if(status==='execution-review'){setMessage('Use execute to confirm the displayed proposal, or quit.');return;}
-    if(status==='approved'||status==='cancelled'){setMessage('Final '+status+' result preserved. Use quit; start another task in a separate session.');return;}
-    if(value==='cancel'){if(status==='approved'){setMessage('Approved planning result preserved; use quit.');return;}abort.abort();store.record(task,'cancelled',{});setStatus('cancelled');return;}
+    if(status==='approved'){setMessage('Final approved result preserved. Use quit; start another task in a separate session.');return;}
+    if(value==='cancel'){abort.abort();store.record(task,'cancelled',{});setStatus('cancelled');setMessage('');return;}
     if(status==='task'){if(!value.trim())throw new Error('Task required');setTask(value);setStatus('files');setMessage('Public/nonconfidential files only. Enter tracked paths separated by commas; their contents will be sent to the configured local model.');return;}
     if(!fixturePlan&&['files','review'].includes(status)){
      if(value==='docs'){
@@ -285,7 +286,7 @@ export async function startAlpha(directory:string,stateDirectory:string,configFi
   });
   const choices = status==='execution-review' ? 'execute | quit'
    : status==='approved' && host ? (liveRepair?'request-repair | quit':'review-execution | quit')
-   : ['finished','approved','cancelled','repair-paused'].includes(status) ? 'quit'
+   : quitOnly ? 'quit'
    : status==='executing' ? 'cancel | Ctrl+C requests cancellation'
    : ['planning','preparing'].includes(status) ? 'Ctrl+C requests cancellation'
    : status==='review' ? (fixturePlan?'approve | cancel | quit':'approve | changes YOUR ANSWERS | cancel | quit') : 'Enter to submit | cancel | quit';
@@ -294,6 +295,7 @@ export async function startAlpha(directory:string,stateDirectory:string,configFi
    <Text>{sanitizer.clean(repository.root)} | {sanitizer.clean(repository.branch)} | {status}</Text>
    <Text>Existing changes: {sanitizer.clean(repository.changes.replaceAll('\0',' | '))||'none'}</Text>
    <Text>{message}</Text>
+   {quitOnly&&<Text bold>{status==='finished'?'Execution ended.':status==='cancelled'?'Task cancelled.':status==='repair-paused'?'Repair paused.':'Planning complete.'} {commandUnavailable?'Command unavailable in this state. ':''}Enter quit to exit.</Text>}
    {!fixturePlan&&['files','review'].includes(status)&&policy.documentationSources.length>0&&
      <Text>docs | preview-doc ID | include-doc | clear-doc</Text>}
    {status==='review'&&plan&&<>

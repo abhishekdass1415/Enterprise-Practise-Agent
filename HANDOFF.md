@@ -4,6 +4,14 @@ Updated December 23, 2026. Workspace `E:\Enterprise Practise Agent`.
 
 ## Resume here
 
+### Terminal usability follow-up
+
+Reproduced the qualification feedback on the published source baseline. After execution, `approve` echoed at `quit >` and submitting it replaced the result and diff with a generic exit hint. The terminal now displays the end state and tells the operator to enter `quit`. Submitting an earlier command clears the input and shows that the command is unavailable while keeping the result and diff visible. The same exit guidance applies after planning-only approval, cancellation, and a paused repair. [Terminal workflow](src/alpha-ui.tsx) · [Regression test](test/alpha-ui.test.ts)
+
+TypeScript and all five alpha tests passed. The regression test drove approval, exact-edit review, stubbed execution, stale commands, and exit through Ink and checked the stored event sequence. A Windows pseudoterminal walkthrough with a disposable repository and stubbed model readiness and execution verified the same flow, plus cancellation before approval and exit. The broader A2, execution, and recovery checks passed 24 of 25 tests. The canonical path alias test could not create a symlink in this Windows sandbox (`EPERM`).
+
+The qualified baseline remains `v0.1.0-a4-rc3` at `25dfb091e09ccbc22880a4c614013ef1894de071`. The follow-up is local to `codex/a4-rc3`. The published release and consumed v20, v21, and v22 profiles were left untouched. The Windows alpha roadmap ends at A4 and Genesis has no active task. [Windows alpha roadmap](docs/deployment/windows-alpha-roadmap.md)
+
 **A3 is complete and this handoff is ready for a new project chat.** Genesis records `A3-POLICY-DIAGNOSTICS`, `A3-EVIDENCE-LIFECYCLE`, and `A3-DOCUMENTATION-SOURCES` as done. It is in `verify/ready` with no active task or blocker. A4 release-candidate qualification is next on the Windows alpha roadmap. Genesis has no queued A4 task yet. [Genesis plan](.genesis/PLAN.md) · [Windows alpha roadmap](docs/deployment/windows-alpha-roadmap.md)
 
 The repository contains the A3 policy diagnostics, evidence lifecycle, and approved documentation implementation and tests. Genesis state, machine-specific provisioning, and live evidence are workspace-local.
