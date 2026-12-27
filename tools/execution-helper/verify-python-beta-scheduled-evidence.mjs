@@ -3,6 +3,7 @@ import {createHash, createPublicKey, verify} from 'node:crypto';
 import {lstatSync, readFileSync, realpathSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {fixtureDigest, verifyFixtureComparison, verifyFixtureCoordinatorLoss} from './dist/python-beta-fixture-approval.js';
 
 const bundle = dirname(dirname(fileURLToPath(import.meta.url)));
 const slot = process.argv[2];
@@ -57,4 +58,41 @@ assert.equal(approval.inspectionSha256, sha256(readFileSync(inspectionPath)));
 assert.equal(resumed.recoveryApprovalSha256, sha256(JSON.stringify(approval)));
 assert.deepEqual(native.network, ['loopback', 'non-loopback'].map(kind =>
   ({kind, uncontainedConnections: 1, containedConnections: 0})));
-console.log(JSON.stringify({result, observations, recovery: {inspection, approval}}));
+const approvalKey = createPublicKey(native.fixtureApprovalPublicKey);
+assert.equal(approvalKey.asymmetricKeyType, 'ed25519');
+const interruptedPath = join(control, 'interrupted-intent.json');
+const interruptedLedger = read(interruptedPath);
+assert.equal(sha256(readFileSync(interruptedPath)), inspection.ledgerObservationSha256);
+assert.equal(interruptedLedger.intent.request, interrupted.requestId);
+assert.equal(interruptedLedger.intent.scope.attempt, interrupted.attempt);
+assert.equal(interruptedLedger.intent.approval, fixtureDigest(interruptedLedger.receipt));
+assert.deepEqual(interruptedLedger.intent.scope, interruptedLedger.receipt.body.scope);
+assert.ok(verify(null, Buffer.from(JSON.stringify(interruptedLedger.receipt.body)), approvalKey,
+  Buffer.from(interruptedLedger.receipt.signature, 'base64')));
+verifyFixtureCoordinatorLoss(interruptedLedger.record, interruptedLedger.intent, key);
+assert.equal(native.comparisons.length, 2);
+const comparisons = native.comparisons.map(({attempt, evidence, sha256: expected}, index) => {
+  assert.match(attempt, /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+  assert.equal(evidence, attempt + '.comparison.json');
+  const file = join(control, evidence);
+  const record = read(file);
+  assert.equal(sha256(readFileSync(file)), expected);
+  assert.equal(record.receipt.body.scope.attempt, attempt);
+  assert.equal(verifyFixtureComparison({...record, approvalKey, observationKey: key}), 'verified');
+  for (const {intent, record: phase} of [record.before, record.after]) {
+    const raw = observations.find(({observed}) => observed.requestId === intent.request)?.observed;
+    assert.ok(raw && raw.attempt === attempt && raw.phase === intent.phase);
+    assert.equal(raw.code, phase.body.code);
+    assert.equal(raw.manifestSha256, intent.scope.manifestSha256);
+    assert.equal(raw.reviewSha256, intent.scope.reviewSha256);
+    const requestPath = join(control, intent.request + '.request.json');
+    read(requestPath);
+    assert.equal(sha256(readFileSync(requestPath)), intent.requestSha256);
+  }
+  const binding = record.receipt.body.scope.recoveryApprovalSha256;
+  assert.equal(binding, index === 1 ? fixtureDigest(approval) : undefined);
+  if (index === 1) assert.equal(record.after.intent.request, resumed.requestId);
+  return record;
+});
+assert.notEqual(comparisons[0].receipt.body.scope.attempt, comparisons[1].receipt.body.scope.attempt);
+console.log(JSON.stringify({result, observations, comparisons, recovery: {inspection, approval, interruptedLedger}}));

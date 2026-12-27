@@ -308,13 +308,13 @@ foreach ($slot in 1,2) {
     $result = $evidence.result
     if ($result.approvalId -ne $approval.id -or $result.slot -ne $slot -or $result.workerSid -ne $workerSid -or
         $result.ownerCanaryDenied -ne $true -or $result.exit -ne 0 -or $result.native.status -ne 'native-fixture-components-passed' -or
-        (@($result.native.runs | ForEach-Object code) -join ',') -ne '1,0,130,124,125,0' -or
+        (@($result.native.runs | ForEach-Object code) -join ',') -ne '1,0,130,124,125,1,0' -or
         $result.native.runtime.sha256 -ne $receipt.runtime.sha256 -or
         @($result.native.runs | Where-Object { !$_.replayDenied -or !$_.fixtureProcessAbsent -or $_.lifecycle[-1].activeProcesses -ne 0 }).Count) {
         throw 'Scheduled native receipt did not meet the fixture checks'
     }
     Write-NewJson $retained ([ordered]@{task=$task; lastRun=$registered.LastRunTime; lastTaskResult=$registered.LastTaskResult
-        result=$result; observations=$evidence.observations; recovery=$evidence.recovery})
+        result=$result; observations=$evidence.observations; recovery=$evidence.recovery; comparisons=$evidence.comparisons})
     [pscustomobject]@{status='fixture-pass'; slot=$slot; evidence=$retained} | ConvertTo-Json
 }
 $registered.Enabled = $false

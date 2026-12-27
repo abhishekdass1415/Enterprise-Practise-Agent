@@ -13,6 +13,8 @@ import {buildA2Proposal} from '../../dist/a2-proposal.js';
 import {resolveSetupPolicy} from '../../dist/a3-policy.js';
 import {configurationFingerprint} from '../../dist/model.js';
 import {previewPythonBeta} from '../../dist/python-beta-preview.js';
+import {approveFixtureReview, FixtureApprovalLedger, fixtureReviewScope, signFixtureObservation,
+  verifyFixtureComparison} from '../../dist/python-beta-fixture-approval.js';
 import {inventoryPythonRuntime} from './python-beta-runtime.mjs';
 
 assert.equal(process.platform, 'win32');
@@ -73,6 +75,7 @@ const privateAddress = Object.values(networkInterfaces()).flat().find(entry => e
   /^(?:10\.|172\.(?:1[6-9]|2[0-9]|3[01])\.|192\.168\.)/.test(entry.address))?.address;
 const listeners = [];
 
+let ledger;
 try {
   assert.ok(privateAddress, 'A host-assigned private IPv4 interface is required for the non-loopback control');
   for (const [kind, address] of [['loopback', '127.0.0.1'], ['non-loopback', privateAddress]]) {
@@ -145,11 +148,17 @@ try {
   } finally { store.close(); }
   const inputs = {repository: checkout, task, events, model, profileFile, currentPolicy: () => policy};
   const keys = generateKeyPairSync('ed25519');
+  const approvalKeys = generateKeyPairSync('ed25519');
+  ledger = new FixtureApprovalLedger(join(control, 'approvals.sqlite'), {
+    approvalKey: approvalKeys.publicKey, observationKey: keys.publicKey, operatorSid: sid, workerSid: sid,
+  });
   published.observationPublicKey = keys.publicKey.export({type: 'spki', format: 'pem'});
+  published.fixtureApprovalPublicKey = approvalKeys.publicKey.export({type: 'spki', format: 'pem'});
+  published.comparisons = [];
   const quote = arg => '"' + arg.replace(/(\\+)$/g, '$1$1') + '"';
   const claim = requestId => writeJson(join(control, requestId + '.intent.json'), {requestId});
 
-  async function run(name, {report, snapshots}, phase, behavior, recoveryApproval) {
+  async function run(name, {report, snapshots}, phase, behavior, recoveryApproval, approved, selectedFile = selectionFile) {
     const requestId = randomUUID();
     if (name === 'fresh-after-recovery') {
       assert.equal(recoveryApproval?.attempt, report.manifest.attempt);
@@ -186,6 +195,15 @@ try {
     });
     const timeout = behavior === 'timeout' ? '4000' : '15000';
     const diagnostic = join(control, requestId + '.mxc.log');
+    let intent;
+    if (approved) {
+      const current = previewPythonBeta({...inputs, selectionFile: selectedFile, attemptId: report.manifest.attempt});
+      for (const file of current.snapshots[phase]) assert.equal(hash(join(phaseRoot, file.path)), file.sha256);
+      intent = ledger.start(approved, fixtureReviewScope(current.report, sid,
+        recoveryApproval && hashBytes(JSON.stringify(recoveryApproval))), phase, requestId, hash(request));
+    } else if (!behavior) {
+      throw new Error('A separate fixture execution approval is required');
+    }
     const coordinator = behavior === 'controller-loss'
       ? spawn(process.execPath, ['-e', 'setTimeout(() => {}, 25000)'], {stdio: 'ignore', windowsHide: true})
       : null;
@@ -247,23 +265,51 @@ try {
     assert.equal(lifecycle.at(-1)?.activeProcesses, 0);
     assert.equal(lifecycle.at(-1)?.primaryExit, code);
     assert.deepEqual({source: hash(source), index: hash(index)}, original);
-    return observed;
+    if (!intent) return observed;
+    const drain = lifecycle.at(-1);
+    const record = signFixtureObservation({
+      binding: intent, code, activeProcesses: drain?.activeProcesses,
+      fixtureStarted: observed.fixtureStarted, fixtureProcessAbsent,
+      timedOut: drain?.timedOut, cancelled: drain?.cancelled, coordinatorExited: drain?.coordinatorExited,
+    }, keys.privateKey);
+    if (behavior === 'controller-loss') ledger.reconcileCoordinatorLoss(intent, record);
+    else ledger.observe(intent, record);
+    return {observed, verified: {intent, record}};
+  }
+  async function compare(comparison, beforeName, afterName, recoveryApproval) {
+    const scope = fixtureReviewScope(comparison.report, sid, recoveryApproval && hashBytes(JSON.stringify(recoveryApproval)));
+    // Explicit fixture operator decision. This key and receipt are scoped to this disposable harness.
+    const receipt = approveFixtureReview(scope, sid, comparison.report.reviewSha256, approvalKeys.privateKey);
+    const before = await run(beforeName, comparison, 'before', undefined, recoveryApproval, receipt);
+    const after = await run(afterName, comparison, 'after', undefined, recoveryApproval, receipt);
+    const record = {receipt, before: before.verified, after: after.verified};
+    assert.equal(verifyFixtureComparison({...record, approvalKey: approvalKeys.publicKey,
+      observationKey: keys.publicKey}), 'verified');
+    const name = comparison.report.manifest.attempt + '.comparison.json';
+    writeJson(join(control, name), record);
+    published.comparisons.push({attempt: comparison.report.manifest.attempt, evidence: name, sha256: hash(join(control, name))});
+    return {before: before.observed, after: after.observed};
   }
   const comparison = previewPythonBeta({...inputs, selectionFile});
-  const before = await run('before', comparison, 'before');
-  const after = await run('after', comparison, 'after');
+  const {before, after} = await compare(comparison, 'before', 'after');
   assert.deepEqual([before.code, after.code], [1, 0]);
   assert.ok(before.boundariesChecked && after.boundariesChecked && before.fixtureProcessAbsent && after.fixtureProcessAbsent);
   const cancel = await run('cancel', previewPythonBeta({...inputs, selectionFile: waitSelection}), 'after', 'cancel');
   assert.ok(cancel.fixtureProcessAbsent && cancel.lifecycle.at(-1)?.cancelled && cancel.code === 130);
   const timeout = await run('timeout', previewPythonBeta({...inputs, selectionFile: waitSelection}), 'after', 'timeout');
   assert.ok(timeout.fixtureProcessAbsent && timeout.lifecycle.at(-1)?.timedOut && timeout.code === 124);
-  const interrupted = await run('controller-loss', previewPythonBeta({...inputs, selectionFile: waitSelection}), 'after', 'controller-loss');
+  const lossReview = previewPythonBeta({...inputs, selectionFile: waitSelection});
+  const lossScope = fixtureReviewScope(lossReview.report, sid);
+  const lossApproval = approveFixtureReview(lossScope, sid, lossReview.report.reviewSha256, approvalKeys.privateKey);
+  const loss = await run('controller-loss', lossReview, 'before', 'controller-loss', undefined, lossApproval, waitSelection);
+  const interrupted = loss.observed;
   assert.ok(interrupted.fixtureProcessAbsent && interrupted.lifecycle.at(-1)?.coordinatorExited && interrupted.code === 125);
   assert.throws(() => claim(interrupted.requestId), {code: 'EEXIST'});
   const observationPath = join(control, interrupted.requestId + '.observation.json');
+  const ledgerObservationPath = join(control, 'interrupted-intent.json');
+  writeJson(ledgerObservationPath, {...loss.verified, receipt: lossApproval});
   const inspection = {outcome: 'interrupted-and-drained', requestId: interrupted.requestId, attempt: interrupted.attempt,
-    observationSha256: hash(observationPath), replayDenied: true};
+    observationSha256: hash(observationPath), ledgerObservationSha256: hash(ledgerObservationPath), replayDenied: true};
   const inspectionPath = join(control, 'recovery-inspection.json');
   writeJson(inspectionPath, inspection);
   const fresh = previewPythonBeta({...inputs, selectionFile});
@@ -272,7 +318,7 @@ try {
   const recoveryApproval = {source: 'synthetic-fixture', attempt: fresh.report.manifest.attempt,
     reviewSha256: fresh.report.reviewSha256, inspectionSha256: hash(inspectionPath)};
   writeJson(join(control, 'recovery-approval.json'), recoveryApproval);
-  const recovered = await run('fresh-after-recovery', fresh, 'after', undefined, recoveryApproval);
+  const {after: recovered} = await compare(fresh, 'recovery-before', 'fresh-after-recovery', recoveryApproval);
   assert.ok(recovered.code === 0 && recovered.boundariesChecked && recovered.fixtureProcessAbsent);
   assert.ok(listeners.every(listener => listener.connections === 1), 'Unexpected connection from a contained phase');
   published.network = listeners.map(({kind, connections}) => ({kind, uncontainedConnections: connections,
@@ -283,6 +329,7 @@ try {
   published.reason = error.message;
   process.exitCode = 1;
 } finally {
+  ledger?.close();
   for (const {server} of listeners) server.close();
   writeJson(reportFile, published);
   console.log(JSON.stringify({reportFile, ...published}, null, 2));
