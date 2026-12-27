@@ -5,16 +5,18 @@ import {createHash} from 'node:crypto';
 import {repositoryPath} from './repository.js';
 
 const digest=(bytes:Buffer|string)=>createHash('sha256').update(bytes).digest('hex');
-function git(directory:string,args:string[]):Buffer {
- return execFileSync('git',['--no-pager','-c','core.fsmonitor=false','-c','core.hooksPath=NUL',...args],{cwd:directory,env:{...process.env,GIT_OPTIONAL_LOCKS:'0',GIT_TERMINAL_PROMPT:'0'},stdio:['ignore','pipe','pipe'],timeout:10000,maxBuffer:1024*1024,windowsHide:true});
+export function readAlphaGit(directory:string,args:string[],environment=process.env):Buffer {
+ return execFileSync('git',['--no-pager','-c','core.fsmonitor=false','-c','core.hooksPath=NUL',...args],{cwd:directory,env:{...environment,GIT_OPTIONAL_LOCKS:'0',GIT_TERMINAL_PROMPT:'0'},stdio:['ignore','pipe','pipe'],timeout:10000,maxBuffer:1024*1024,windowsHide:true});
 }
 export type AlphaRepository={root:string;branch:string;head:string|null;changes:string;tracked:string[];fingerprint:string};
-export function inspectAlphaRepository(directory:string):AlphaRepository {
+export function inspectAlphaRepository(directory:string,environment=process.env,ignoreSubmodules=false):AlphaRepository {
  const location=fs.realpathSync(directory);
+ const git=(root:string,args:string[])=>readAlphaGit(root,args,environment);
  const root=fs.realpathSync(git(location,['rev-parse','--show-toplevel']).toString().trim());
  let branch:string;try{branch=git(root,['symbolic-ref','--quiet','--short','HEAD']).toString().trim();}catch{branch='(detached)';}
  let head:string|null;try{head=git(root,['rev-parse','--verify','HEAD']).toString().trim();}catch{head=null;}
- const changes=git(root,['status','--porcelain=v1','-z','--untracked-files=normal']).toString();
+ const changes=git(root,['status','--porcelain=v1','-z','--untracked-files=normal',
+  ...(ignoreSubmodules?['--ignore-submodules=all']:[])]).toString();
  const tracked=git(root,['ls-files','-z','--cached']).toString().split('\0').filter(Boolean);
  const fingerprint=digest(JSON.stringify({root,branch,head,changes}));
  return {root,branch,head,changes,tracked,fingerprint};

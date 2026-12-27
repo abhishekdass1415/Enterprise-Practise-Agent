@@ -34,7 +34,30 @@ function fixtureDirectory(value: string): string {
   if (!info.isDirectory() || info.isSymbolicLink() || realpathSync(directory).toLowerCase() !== directory.toLowerCase()) throw new Error('Physical fixture directory required');
   return directory;
 }
-if(args.length===1&&args[0]==='--run-a2-live-fixture'){
+if (args[0] === '--python-beta-preview') {
+  try {
+    if (args.length !== 13 || ['--repository', '--state-dir', '--task', '--model-config', '--profile', '--selection']
+      .some((flag, index) => args[index * 2 + 1] !== flag || !args[index * 2 + 2])) {
+      throw new Error('Use --python-beta-preview --repository PATH --state-dir PATH --task ID --model-config FILE --profile FILE --selection FILE');
+    }
+    const {previewPythonBeta} = await import('./python-beta-preview.js');
+    const {readAlphaPreviewEvents} = await import('./evidence-lifecycle.js');
+    const {readEffectiveSetupPolicy} = await import('./a3-policy.js');
+    const {readSetupModel} = await import('./a3-diagnostics.js');
+    const {configurationFingerprint} = await import('./model.js');
+    const repository = fixtureDirectory(args[2]!);
+    const {events, assertCurrent} = readAlphaPreviewEvents(args[4]!, args[6]!);
+    const model = readSetupModel(args[8]!);
+    const {report} = previewPythonBeta({repository, events, task: args[6]!, model,
+      profileFile: args[10]!, selectionFile: args[12]!, currentPolicy: () => readEffectiveSetupPolicy(repository)});
+    assertCurrent();
+    if (configurationFingerprint(readSetupModel(args[8]!)) !== report.manifest.model) throw new Error('Model configuration changed');
+    console.log(JSON.stringify(report, null, 2));
+  } catch (error) {
+    console.error(new Sanitizer([]).clean(error instanceof Error ? error.message : 'Python beta preview blocked'));
+    process.exitCode = 1;
+  }
+} else if(args.length===1&&args[0]==='--run-a2-live-fixture'){
   try {
     const {runInstalledA2Fixture}=await import('./a2-live-fixture.js');
     console.log(JSON.stringify(runInstalledA2Fixture(),null,2));

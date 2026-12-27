@@ -1,0 +1,232 @@
+// Native, synthetic qualification only. Accepts no checkout, source, or command input.
+import assert from 'node:assert/strict';
+import {execFileSync, spawn} from 'node:child_process';
+import {createHash, generateKeyPairSync, randomUUID, sign, verify} from 'node:crypto';
+import {mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync} from 'node:fs';
+import net from 'node:net';
+import {release, tmpdir} from 'node:os';
+import {dirname, join, parse, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {inspectAlphaRepository, readAlphaContext} from '../../dist/alpha-intake.js';
+import {AlphaStore} from '../../dist/alpha-store.js';
+import {buildA2Proposal} from '../../dist/a2-proposal.js';
+import {resolveSetupPolicy} from '../../dist/a3-policy.js';
+import {configurationFingerprint} from '../../dist/model.js';
+import {previewPythonBeta} from '../../dist/python-beta-preview.js';
+
+assert.equal(process.platform, 'win32');
+assert.equal(process.arch, 'x64');
+assert.equal(process.argv.length, 3, 'Supply only the installed Python 3.12 executable');
+const python = realpathSync(resolve(process.argv[2]));
+const system = process.env.SystemRoot;
+assert.ok(system);
+const system32 = join(system, 'System32');
+const tools = dirname(fileURLToPath(import.meta.url));
+const launcherSource = join(tools, 'python-beta-unittest.py');
+const mxc = join(tools, 'mxc-v1.0.1', 'extracted', 'x64', 'wxc-exec.exe');
+const jobHost = join(tools, 'mxc-v1.0.1', 'job-host.exe');
+const hashBytes = bytes => createHash('sha256').update(bytes).digest('hex');
+const hash = path => hashBytes(readFileSync(path));
+const pythonDll = join(dirname(python), 'python312.dll');
+assert.equal(hash(python), '42ac541168e97dedb9aabd8be335539fc41c682e414b9e8d137b164fb68683b0');
+assert.equal(hash(pythonDll), 'e7890e38256f04ee0b55ac5276bbf3ac61392c3a3ce150bb5497b709803e17ce');
+assert.match(execFileSync(python, ['-I', '-B', '-S', '--version'], {encoding: 'utf8', timeout: 5000}), /^Python 3\.12\./);
+assert.equal(hash(mxc), '090f5d1f7bb93104ab08dcd4e8034ef954aeefcdaf6658dde5f7dff4cfc12f3a');
+assert.equal(hash(jobHost), '1a819809aaa807dae5d8feb83be1d20e7b07367c039c3a75ba2c796a870866e5');
+const probe = JSON.parse(execFileSync(mxc, ['--probe'], {encoding: 'utf8', timeout: 10000, windowsHide: true}));
+assert.equal(probe.tier, 'base-container');
+assert.equal(probe.needsDaclAugmentation, false);
+assert.equal(probe.probes.baseContainerSupportsEnumeratePaths, true);
+const sid = execFileSync(join(system32, 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'], {encoding: 'utf8'})
+  .match(/S-1-5-21(?:-\d{1,10}){4}/)?.[0];
+assert.ok(sid);
+const creation = execFileSync(join(system32, 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+  ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${process.pid}).StartTime.ToFileTimeUtc().ToString()`],
+  {encoding: 'utf8', timeout: 10000, windowsHide: true}).trim();
+assert.match(creation, /^\d+$/);
+
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'epa-beta-native-')));
+const checkout = join(root, 'checkout'), control = join(root, 'control');
+mkdirSync(checkout);
+mkdirSync(control);
+const runnerDirectory = join(root, 'runner');
+mkdirSync(runnerDirectory);
+const launcher = join(runnerDirectory, 'python-beta-unittest.py');
+writeFileSync(launcher, readFileSync(launcherSource), {flag: 'wx'});
+const reportFile = join(root, 'receipt.json');
+const published = {status: 'native-fixture-incomplete', scope: 'Disposable fixture, current Windows account, no scheduler provisioning',
+  windows: release(), node: process.version, python: execFileSync(python, ['-I', '--version'], {encoding: 'utf8'}).trim(),
+  toolHashes: {python: hash(python), pythonDll: hash(pythonDll), launcher: hash(launcher), mxc: hash(mxc), jobHost: hash(jobHost)}, runs: []};
+const writeJson = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2), {flag: 'wx'});
+const git = (...args) => execFileSync('git', ['-c', 'core.autocrlf=false', ...args], {cwd: checkout});
+const canary = join(control, 'private-canary.txt');
+writeFileSync(canary, 'synthetic protected content\n', {flag: 'wx'});
+const address = '127.0.0.1';
+let connections = 0;
+const server = net.createServer(socket => { connections++; socket.end(); });
+server.on('error', () => {});
+
+try {
+  await new Promise((done, reject) => { server.once('error', reject); server.listen(0, address, done); });
+  const port = server.address().port;
+  const positive = execFileSync(python, ['-I', '-B', '-S', '-c',
+    'from pathlib import Path; import socket, sys; assert Path(sys.argv[1]).read_bytes(); socket.create_connection(("127.0.0.1", int(sys.argv[2])), 2).close()',
+    canary, String(port)], {timeout: 5000});
+  assert.equal(positive.length, 0);
+  git('init', '-q');
+  const source = join(checkout, 'sample.py');
+  writeFileSync(source, 'VALUE = 0\n');
+  writeFileSync(join(checkout, 'test_sample.py'), [
+    'import os, socket, time, unittest',
+    'from pathlib import Path',
+    'from sample import VALUE',
+    'class Check(unittest.TestCase):',
+    '    def test_value(self):',
+    '        Path(os.environ["EPA_FIXTURE_RESULTS"], "test-started").write_text(str(os.getpid()))',
+    '        with self.assertRaises((PermissionError, FileNotFoundError)):',
+    `            Path(${JSON.stringify(canary)}).read_bytes()`,
+    '        with self.assertRaises(OSError):',
+    `            socket.create_connection(("${address}", ${port}), 1).close()`,
+    '        Path(os.environ["EPA_FIXTURE_RESULTS"], "boundary-checked").write_text("checked")',
+    '        self.assertEqual(VALUE, 2)',
+    '    def test_wait(self):',
+    '        Path(os.environ["EPA_FIXTURE_RESULTS"], "test-started").write_text(str(os.getpid()))',
+    '        time.sleep(30)',
+    '',
+  ].join('\n'));
+  git('add', 'sample.py', 'test_sample.py');
+  writeFileSync(source, 'VALUE = 1\n');
+  const index = join(checkout, '.git', 'index'), original = {source: hash(source), index: hash(index)};
+  published.original = original;
+  const replacementPath = join(root, 'replacement.py');
+  writeFileSync(replacementPath, 'VALUE = 2\n');
+  const profileFile = join(root, 'profile.json');
+  writeJson(profileFile, {schema: 'windows-python-preview-profile-v1', profileId: 'native-fixture', workerSid: sid,
+    python: {path: python, sha256: hash(python)}, distributionSha256: hash(pythonDll),
+    launcher: {path: launcher, sha256: hash(launcher)}, timeoutMs: 10000});
+  const selectionFile = join(root, 'selection.json');
+  const selection = {schema: 'windows-python-preview-selection-v1', publicInputs: true, paths: ['sample.py', 'test_sample.py'],
+    target: 'sample.py', replacementPath, selector: 'test_sample.Check.test_value', importRoot: '.'};
+  writeJson(selectionFile, selection);
+  const waitSelection = join(root, 'wait.json');
+  writeJson(waitSelection, {...selection, selector: 'test_sample.Check.test_wait'});
+  const model = {endpoint: 'http://127.0.0.1:11434', model: 'fixture', digest: 'a'.repeat(64), runtimeVersion: 'fixture',
+    contextTokens: 4096, approvalReference: 'fixture', protocol: 'ollama-json-alpha-plan-v1'};
+  const policy = resolveSetupPolicy({version: 1, modelContext: true, nativeWorker: true,
+    modelFingerprints: [configurationFingerprint(model)]});
+  const repo = inspectAlphaRepository(checkout), context = readAlphaContext(repo, ['sample.py']);
+  const task = randomUUID(), plan = {outcome: 'Fix value', paths: ['sample.py'], actions: ['Edit'], checks: ['Run unittest'],
+    uncertainties: [], questions: [], research: 'sample.py', design: 'One constant', implementation: 'Replace one value'};
+  const store = new AlphaStore(':memory:');
+  let events;
+  try {
+    const planning = store.plan(task, 1, plan, {repository: repo.fingerprint, context, model, policy: policy.fingerprint});
+    store.approve(task, 1, planning, planning, buildA2Proposal({task, revision: 1, plan, approvedFingerprint: planning,
+      currentFingerprint: planning, repository: repo.fingerprint, files: context}));
+    events = store.inspect(task).events;
+  } finally { store.close(); }
+  const inputs = {repository: checkout, task, events, model, profileFile, currentPolicy: () => policy};
+  const keys = generateKeyPairSync('ed25519');
+  published.observationPublicKey = keys.publicKey.export({type: 'spki', format: 'pem'});
+  const quote = arg => '"' + arg.replace(/(\\+)$/g, '$1$1') + '"';
+  const claim = requestId => writeJson(join(control, requestId + '.intent.json'), {requestId});
+
+  async function run(name, {report, snapshots}, phase, behavior) {
+    const requestId = randomUUID();
+    claim(requestId);
+    assert.throws(() => claim(requestId), {code: 'EEXIST'});
+    const phaseRoot = join(root, name), temp = join(root, name + '-temp');
+    mkdirSync(phaseRoot); mkdirSync(temp);
+    for (const file of snapshots[phase]) {
+      const destination = join(phaseRoot, file.path);
+      writeFileSync(destination, file.content, {flag: 'wx'});
+      assert.equal(hash(destination), file.sha256);
+    }
+    const check = report.manifest.check;
+    const request = join(control, requestId + '.request.json');
+    writeJson(request, {
+      version: '1.0.0', containment: 'processcontainer', lifecycle: {destroyOnExit: true, preservePolicy: false},
+      process: {commandLine: [check.executable, ...check.argv].map(quote).join(' '), cwd: phaseRoot, timeout: check.timeoutMs,
+        env: [`SystemRoot=${system}`, `WINDIR=${system}`, `TEMP=${temp}`, `TMP=${temp}`, `LOCALAPPDATA=${temp}`,
+          `EPA_FIXTURE_RESULTS=${temp}`]},
+      filesystem: {readonlyPaths: [phaseRoot, dirname(python), runnerDirectory, system32, join(system, 'WinSxS')],
+        readwritePaths: [temp], deniedPaths: [checkout, control]},
+      processContainer: {capabilities: ['registryRead'], filesystem: {enumeratePaths: [...new Set(
+        [root, parse(root).root, system, ...[dirname(python), dirname(launcher), root].flatMap(path => {
+          const parents = [];
+          for (let parent = dirname(path); parent !== dirname(parent); parent = dirname(parent)) parents.push(parent);
+          return parents;
+        })])]}},
+      fallback: {allowDaclMutation: false}, network: {egress: {default: 'deny'}, ingress: {default: 'deny', hostLoopback: 'deny'}},
+      ui: {disable: false, clipboard: 'none', injection: false}, telemetry: {enabled: false},
+    });
+    const timeout = behavior === 'timeout' ? '4000' : '15000';
+    const diagnostic = join(control, requestId + '.mxc.log');
+    const child = spawn(jobHost, [mxc, ['--debug', '--log-file', diagnostic, request].map(quote).join(' '),
+      root, timeout, String(process.pid), creation],
+      {windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: {SystemRoot: system, WINDIR: system, TEMP: root, TMP: root}});
+    let stdout = '', stderr = '';
+    child.stdout.on('data', chunk => { stdout += chunk.toString(); });
+    child.stderr.on('data', chunk => { stderr += chunk.toString(); });
+    const closed = new Promise((done, reject) => {
+      child.once('error', reject);
+      child.once('close', code => done(code));
+    });
+    const fixturePid = () => {
+      try {
+        const raw = readFileSync(join(temp, 'test-started'), 'utf8');
+        return /^\d{1,10}$/.test(raw) ? Number(raw) : null;
+      } catch { return null; }
+    };
+    if (behavior === 'cancel' || behavior === 'timeout') {
+      for (let n = 0; n < 140 && child.exitCode === null; n++) {
+        if (fixturePid()) break;
+        await new Promise(done => setTimeout(done, 25));
+      }
+      if (behavior === 'cancel' && fixturePid() && child.exitCode === null) child.stdin.write('cancel\n');
+    }
+    const code = await closed;
+    const lifecycle = stdout.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
+    const pid = fixturePid();
+    let fixtureProcessAbsent = false;
+    if (pid) {
+      try { process.kill(pid, 0); }
+      catch (error) { fixtureProcessAbsent = error.code === 'ESRCH'; }
+    }
+    const observed = {name, requestId, attempt: report.manifest.attempt,
+      manifestSha256: report.manifestSha256, reviewSha256: report.reviewSha256,
+      phase, sourceSha256: hash(join(phaseRoot, 'sample.py')), code, lifecycle, stderr, diagnostic, replayDenied: true,
+      fixturePid: pid, fixtureStarted: pid !== null, fixtureProcessAbsent};
+    if (!behavior) {
+      try { observed.boundariesChecked = readFileSync(join(temp, 'boundary-checked'), 'utf8') === 'checked'; }
+      catch { observed.boundariesChecked = false; }
+    }
+    const payload = Buffer.from(JSON.stringify(observed));
+    const signature = sign(null, payload, keys.privateKey);
+    assert.ok(verify(null, payload, keys.publicKey, signature));
+    writeJson(join(control, requestId + '.observation.json'), {observed, signature: signature.toString('base64')});
+    published.runs.push(observed);
+    assert.equal(lifecycle.at(-1)?.activeProcesses, 0);
+    assert.equal(lifecycle.at(-1)?.primaryExit, code);
+    assert.deepEqual({source: hash(source), index: hash(index)}, original);
+    return observed;
+  }
+  const comparison = previewPythonBeta({...inputs, selectionFile});
+  const before = await run('before', comparison, 'before');
+  const after = await run('after', comparison, 'after');
+  assert.deepEqual([before.code, after.code], [1, 0]);
+  assert.ok(before.boundariesChecked && after.boundariesChecked && before.fixtureProcessAbsent && after.fixtureProcessAbsent);
+  assert.equal(connections, 1);
+  const cancel = await run('cancel', previewPythonBeta({...inputs, selectionFile: waitSelection}), 'after', 'cancel');
+  assert.ok(cancel.fixtureProcessAbsent && cancel.lifecycle.at(-1)?.cancelled && cancel.code === 130);
+  const timeout = await run('timeout', previewPythonBeta({...inputs, selectionFile: waitSelection}), 'after', 'timeout');
+  assert.ok(timeout.fixtureProcessAbsent && timeout.lifecycle.at(-1)?.timedOut && timeout.code === 124);
+  published.status = 'native-fixture-components-passed';
+} catch (error) {
+  published.reason = error.message;
+  process.exitCode = 1;
+} finally {
+  server.close();
+  writeJson(reportFile, published);
+  console.log(JSON.stringify({reportFile, ...published}, null, 2));
+}

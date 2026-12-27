@@ -102,6 +102,30 @@ export function summarizeAlphaEvidence(events: ReturnType<AlphaStore['inspect']>
 
 type EvidenceRequest = {kind: 'alpha' | 'fixture'; directory: string; task: string; destination?: string};
 
+export function readAlphaPreviewEvents(directory: string, task: string, dependencies = {
+  policy: readEffectiveSetupPolicy, operatorSid: currentOperatorSid,
+}) {
+  const state = physicalDirectory(directory);
+  const sid = dependencies.operatorSid();
+  const organization = dependencies.policy();
+  const permitted = ({evidence}: EffectiveSetupPolicy) => evidence.inspect && evidence.operatorSids.includes(sid) &&
+    evidence.stateRoots.some(root => samePath(root, state));
+  if (!uuid.test(task) || !permitted(organization)) throw new Error('Plan evidence access denied by policy');
+  const local = dependencies.policy(state);
+  if (!permitted(local)) throw new Error('Plan evidence access denied by policy');
+  const store = new AlphaStore(physicalDatabase(state, 'alpha.sqlite'), true);
+  try {
+    return {
+      events: store.inspect(task).events,
+      assertCurrent() {
+        if (dependencies.policy().fingerprint !== organization.fingerprint ||
+            dependencies.policy(state).fingerprint !== local.fingerprint) throw new Error('Evidence access policy changed');
+      },
+    };
+  }
+  finally { store.close(); }
+}
+
 export function accessLocalEvidence(request: EvidenceRequest, dependencies = {
   policy: readEffectiveSetupPolicy, operatorSid: currentOperatorSid,
 }) {
