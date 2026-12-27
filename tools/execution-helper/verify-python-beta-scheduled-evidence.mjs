@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createPublicKey, verify} from 'node:crypto';
+import {createHash, createPublicKey, verify} from 'node:crypto';
 import {lstatSync, readFileSync, realpathSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -33,4 +33,28 @@ const observations = native.runs.map(run => {
   assert.ok(verify(null, Buffer.from(JSON.stringify(record.observed)), key, signature));
   return record;
 });
-console.log(JSON.stringify({result, observations}));
+const control = join(fixture, 'control');
+const inspectionPath = join(control, 'recovery-inspection.json');
+const inspection = read(inspectionPath);
+const approval = read(join(control, 'recovery-approval.json'));
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+assert.deepEqual(native.recovery.inspection, inspection);
+assert.deepEqual(native.recovery.approval, approval);
+assert.equal(native.recovery.unapprovedRetryDenied, true);
+const interrupted = observations.find(({observed}) => observed.name === 'controller-loss')?.observed;
+const resumed = observations.find(({observed}) => observed.name === 'fresh-after-recovery')?.observed;
+assert.ok(interrupted?.fixtureProcessAbsent && interrupted.lifecycle.at(-1)?.coordinatorExited && interrupted.code === 125);
+assert.ok(resumed?.fixtureProcessAbsent && resumed.code === 0);
+assert.equal(inspection.requestId, interrupted.requestId);
+assert.equal(inspection.attempt, interrupted.attempt);
+assert.equal(inspection.observationSha256, sha256(readFileSync(join(control, interrupted.requestId + '.observation.json'))));
+assert.notEqual(resumed.attempt, interrupted.attempt);
+assert.notEqual(resumed.requestId, interrupted.requestId);
+assert.equal(native.recovery.freshRequest, resumed.requestId);
+assert.equal(approval.attempt, resumed.attempt);
+assert.equal(approval.reviewSha256, resumed.reviewSha256);
+assert.equal(approval.inspectionSha256, sha256(readFileSync(inspectionPath)));
+assert.equal(resumed.recoveryApprovalSha256, sha256(JSON.stringify(approval)));
+assert.deepEqual(native.network, ['loopback', 'non-loopback'].map(kind =>
+  ({kind, uncontainedConnections: 1, containedConnections: 0})));
+console.log(JSON.stringify({result, observations, recovery: {inspection, approval}}));

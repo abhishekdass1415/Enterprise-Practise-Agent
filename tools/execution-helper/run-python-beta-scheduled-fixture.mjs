@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {closeSync, existsSync, fsyncSync, openSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {inventoryPythonRuntime} from './tools/execution-helper/python-beta-runtime.mjs';
 
 const program = dirname(fileURLToPath(import.meta.url));
 const bundle = dirname(program);
@@ -24,6 +25,8 @@ for (const [name, digest] of Object.entries(receipt.files)) {
 }
 assert.throws(() => readFileSync(join(bundle, 'authority', 'owner-canary.txt')),
   error => ['EACCES', 'EPERM'].includes(error.code), 'Owner-only canary must be access denied');
+const runtime = inventoryPythonRuntime(join(program, 'python', 'python.exe'));
+assert.deepEqual(runtime, receipt.runtime, 'Protected fixture Python runtime changed');
 
 const preflightPath = join(program, 'preflight-request.json');
 const preflightResult = join(bundle, 'diagnostics', 'preflight.json');
@@ -34,7 +37,7 @@ if (!existsSync(preflightResult)) {
   assert.ok(Date.parse(preflight.expiresAt) > Date.now(), 'Fixture preflight expired');
   assert.ok([1, 2].every(slot => !existsSync(join(program, `approval-${slot}.json`))), 'Preflight must precede approval');
   writeFileSync(preflightResult, JSON.stringify({
-    preflightId: preflight.id, workerSid: receipt.workerSid, ownerCanaryDenied: true, executionStarted: false,
+    preflightId: preflight.id, workerSid: receipt.workerSid, ownerCanaryDenied: true, executionStarted: false, runtime,
   }), {flag: 'wx'});
 } else {
   assert.equal(read(preflightResult).preflightId, preflight.id);

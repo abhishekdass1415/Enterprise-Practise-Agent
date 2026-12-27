@@ -16,6 +16,38 @@ The qualified baseline remains `v0.1.0-a4-rc3` at `25dfb091e09ccbc22880a4c614013
 
 A4 closed with the published `v0.1.0-a4-rc3` release, and the terminal follow-up is verified on `15de6bc`. The approved first slice implements read-only preview for a public checkout, one edit to a tracked Python source file, and one selected local unittest invocation. The protected scheduled-worker fixture passed twice under the same fresh AgentUser registration, which was then disabled. Ordinary repository dispatch remains disabled. The local scope document is `docs/deployment/windows-python-beta-scope.md`.
 
+#### Worker setup and recovery follow-up
+
+Start here in a new chat. The pushed first slice is `2e933f5` on `origin/codex/a4-rc3`. The worker setup and recovery follow-up closes the disposable fixture gates. The published A4 tag, old worker registrations and existing qualification material were preserved. Ordinary repository dispatch remains disabled and the installed launcher rejected the beta execution command.
+
+- **Runtime pinning passed in a new disposable staging directory.** The fixture pins the Python 3.12.0 standard-library runtime it actually provisions, including interpreter, DLLs, library files and staged bytecode. The 2,718-file, 73,549,562-byte inventory matched on the fresh copy. A temporary extra file changed the inventory digest, and restoring the copy allowed qualification to proceed. The pinned digest is `c67796044555d394f1586631983df83ee52bd57e17f5a8eabc3f76e8d0aeaed1`. This profile excludes third-party packages. [Runtime inventory](tools/execution-helper/python-beta-runtime.mjs)
+- **Native containment and recovery passed under the current Windows account.** The fixture opened two listeners on this machine, one loopback and one assigned private IPv4 address. Each accepted exactly one uncontained control and zero connections from the contained phases. JobHost reported zero surviving processes for all six checks and every Python PID was independently absent. Killing a dedicated synthetic coordinator after Python started produced exit 125 with native coordinator-loss evidence. The old request claim rejected replay. The harness rejected a fresh attempt without approval, persisted inspection and a separate synthetic approval, then passed with a fresh attempt and request. Exit sequence was `1, 0, 130, 124, 125, 0`. The owner verifier independently validated all six retained signatures and the recovery links. Receipt SHA-256 is `3f226dd63ae1faebdbd284e2a51b0d8dde6a6f7ab55aad62530ecfda3e20afce`. [Native harness](tools/execution-helper/verify-python-beta-fixture.mjs) · [Local receipt](.genesis/local/python-beta-setup-recovery-8414c2ad7c5445f79ad3dea31178588d/receipt.json)
+- **Fresh protected AgentUser confirmation passed.** The owner provisioned `EnterpriseAgentPythonBeta-69d66d3ecde040539496656855b4b44e`. Inspection denied readiness while AgentUser was signed out and reported `ready` after sign-in without starting a workload. Startup preflight matched the pinned runtime. Two distinct approvals passed under the same registration, each with exits `1, 0, 130, 124, 125, 0`, zero contained connections to either listener, and zero remaining job processes. The owner-only canary was denied. Both interrupted requests rejected replay and unapproved retry, and both fresh approved recoveries passed. Read-only verification checked all 12 signatures, distinct requests and approvals, and both recovery links. The task is disabled with zero running instances and final exit 0. [Provisioning and inspection](tools/execution-helper/register-python-beta-fixture.ps1) · [Evidence verifier](tools/execution-helper/verify-python-beta-scheduled-evidence.mjs)
+
+The owner-held receipts are under `C:\ProgramData\EnterpriseAgentPythonBeta-69d66d3ecde040539496656855b4b44e\authority`:
+
+| Receipt | SHA-256 |
+| --- | --- |
+| `preflight.json` | `8f299e60518d487ce5fcd97f0f6d773eddb3689cd50c7c419c24f3e1a6f6d231` |
+| `verified-1.json` | `c3b732f9de97926c544608aabf73a48e8c852c8b7a021225c6ac6cc687683185` |
+| `verified-2.json` | `83e7b6f352d446e992bd73acb9bf1e5b2eb1121070025b302acb6373cc64cf95` |
+
+To reproduce the protected qualification on a future fresh fixture, provision from elevated 64-bit Windows PowerShell. Inspect once with AgentUser signed out to record a blocked result, then sign AgentUser in and switch back to the owner account. With the same fresh bundle, inspect for `ready` and run its two slots:
+
+```powershell
+Set-Location -LiteralPath 'E:\Enterprise Practise Agent'
+npm.cmd run build
+if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+$betaRegistration = & .\tools\execution-helper\register-python-beta-fixture.ps1 -Provision -Python (Get-Command python.exe -ErrorAction Stop).Source | ConvertFrom-Json
+$betaRegistration
+& .\tools\execution-helper\register-python-beta-fixture.ps1 -Inspect -Bundle $betaRegistration.bundle
+# After recording the signed-out denial, sign in as AgentUser and return to the elevated owner session.
+& .\tools\execution-helper\register-python-beta-fixture.ps1 -Inspect -Bundle $betaRegistration.bundle
+& .\tools\execution-helper\register-python-beta-fixture.ps1 -Run -Bundle $betaRegistration.bundle
+```
+
+Expect `startup-preflight-pass`, two `fixture-pass` records, and `fresh-fixture-retired`. The disposable worker setup and recovery gates are closed for this profile. The next beta work is ordinary-repository dispatch design review, followed by acceptance on two independently selected public repositories. Dispatch stays disabled until that review.
+
 #### Installed alpha trace
 
 | Boundary | Current behavior and beta implication |

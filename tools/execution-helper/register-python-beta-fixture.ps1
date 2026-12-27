@@ -3,7 +3,9 @@ param(
     [Parameter(Mandatory, ParameterSetName='Provision')][switch]$Provision,
     [Parameter(Mandatory, ParameterSetName='Provision')][string]$Python,
     [Parameter(Mandatory, ParameterSetName='Run')][switch]$Run,
-    [Parameter(Mandatory, ParameterSetName='Run')][string]$Bundle
+    [Parameter(Mandatory, ParameterSetName='Inspect')][switch]$Inspect,
+    [Parameter(Mandatory, ParameterSetName='Run')]
+    [Parameter(Mandatory, ParameterSetName='Inspect')][string]$Bundle
 )
 $ErrorActionPreference = 'Stop'
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -128,7 +130,7 @@ if ($Provision) {
     foreach ($item in @('package.json','lib','prebuilds')) {
         Copy-Item -LiteralPath (Join-Path $repository "node_modules\better-sqlite3\$item") -Destination $sqlite -Recurse
     }
-    foreach ($item in @('verify-python-beta-fixture.mjs','python-beta-unittest.py')) {
+    foreach ($item in @('verify-python-beta-fixture.mjs','python-beta-runtime.mjs','python-beta-unittest.py')) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $item) -Destination $runner
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'run-python-beta-scheduled-fixture.mjs') -Destination $program
@@ -146,8 +148,12 @@ if ($Provision) {
         Copy-Item -LiteralPath (Join-Path $pythonSource $item) -Destination $pythonStage -Recurse
     }
     Get-ChildItem -LiteralPath (Join-Path $pythonSource 'Lib') -Force |
-        Where-Object Name -NotIn @('site-packages','__pycache__') |
+        Where-Object Name -ne 'site-packages' |
         ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $pythonStage 'Lib') -Recurse }
+    $runtime = & $node --no-global-search-paths (Join-Path $runner 'python-beta-runtime.mjs') (Join-Path $pythonStage 'python.exe') | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0 -or $runtime.sha256 -ne 'c67796044555d394f1586631983df83ee52bd57e17f5a8eabc3f76e8d0aeaed1') {
+        throw 'Staged Python standard-library runtime does not match the qualified inventory'
+    }
     $files = [ordered]@{}
     foreach ($item in (Get-ChildItem -LiteralPath $program -Recurse -Force | Sort-Object FullName)) {
         Assert-Physical $item.FullName
@@ -156,7 +162,7 @@ if ($Provision) {
     $task = "EnterpriseAgentPythonBeta-$nonce"
     $arguments = '/d /s /v:off /c ""' + (Join-Path $program 'launch-fixture.cmd') + '""'
     $registration = [ordered]@{bundle=$Bundle; task=$task; ownerSid=$owner; workerSid=$workerSid
-        executable=$commandHost; arguments=$arguments; files=$files; preflightVersion=1}
+        executable=$commandHost; arguments=$arguments; files=$files; preflightVersion=2; runtime=$runtime}
     Write-NewJson (Join-Path $program 'registration.json') $registration
     $definition = $service.NewTask(0)
     $definition.RegistrationInfo.Description = 'Disposable Python beta fixture. Two explicitly approved synthetic runs.'
@@ -195,7 +201,7 @@ $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
 if ($receipt.task -cne $task -or $receipt.bundle -cne $Bundle -or $receipt.ownerSid -ne $owner -or $receipt.workerSid -ne $workerSid) {
     throw 'Fixture registration receipt changed'
 }
-if ($receipt.executable -cne $commandHost -or $receipt.preflightVersion -ne 1) {
+if ($receipt.executable -cne $commandHost -or $receipt.preflightVersion -ne 2) {
     throw 'This fixture lacks the startup preflight. Preserve its records and provision a fresh fixture.'
 }
 $registered = $folder.GetTask($task)
@@ -218,6 +224,21 @@ if (!$session) { throw 'Sign in interactively as AgentUser and leave its Explore
 foreach ($file in $receipt.files.PSObject.Properties) {
     Assert-Physical (Join-Path $program $file.Name)
     if ((Get-FileHash -LiteralPath (Join-Path $program $file.Name)).Hash -ne $file.Value) { throw 'Protected fixture files changed' }
+}
+if ($Inspect) {
+    $preflight = Test-Path -LiteralPath (Join-Path $authority 'preflight.json')
+    if (!$preflight -and (Test-Path -LiteralPath (Join-Path $program 'preflight-request.json'))) {
+        throw 'Fixture startup preflight is unresolved'
+    }
+    foreach ($slot in 1,2) {
+        if ((Test-Path -LiteralPath (Join-Path $program "approval-$slot.json")) -and
+            !(Test-Path -LiteralPath (Join-Path $authority "verified-$slot.json"))) {
+            throw "Fixture slot $slot is unresolved"
+        }
+    }
+    [pscustomobject]@{status='ready'; task=$task; workerSid=$workerSid; runtime=$receipt.runtime
+        verifiedStartup=$preflight; started=$false} | ConvertTo-Json -Depth 4
+    return
 }
 function Start-FixtureTask([string]$stage) {
     $before = $folder.GetTask($task)
@@ -252,7 +273,8 @@ if (!(Test-Path -LiteralPath $preflightRecord)) {
     Assert-Physical $preflightResult
     $observed = Get-Content -LiteralPath $preflightResult -Raw | ConvertFrom-Json
     if ($observed.preflightId -ne $preflight.id -or $observed.workerSid -ne $workerSid -or
-        $observed.ownerCanaryDenied -ne $true -or $observed.executionStarted -ne $false) {
+        $observed.ownerCanaryDenied -ne $true -or $observed.executionStarted -ne $false -or
+        $observed.runtime.sha256 -ne $receipt.runtime.sha256) {
         throw 'Scheduled startup preflight receipt did not match'
     }
     Write-NewJson $preflightRecord $observed
@@ -286,12 +308,13 @@ foreach ($slot in 1,2) {
     $result = $evidence.result
     if ($result.approvalId -ne $approval.id -or $result.slot -ne $slot -or $result.workerSid -ne $workerSid -or
         $result.ownerCanaryDenied -ne $true -or $result.exit -ne 0 -or $result.native.status -ne 'native-fixture-components-passed' -or
-        (@($result.native.runs | ForEach-Object code) -join ',') -ne '1,0,130,124' -or
+        (@($result.native.runs | ForEach-Object code) -join ',') -ne '1,0,130,124,125,0' -or
+        $result.native.runtime.sha256 -ne $receipt.runtime.sha256 -or
         @($result.native.runs | Where-Object { !$_.replayDenied -or !$_.fixtureProcessAbsent -or $_.lifecycle[-1].activeProcesses -ne 0 }).Count) {
         throw 'Scheduled native receipt did not meet the fixture checks'
     }
     Write-NewJson $retained ([ordered]@{task=$task; lastRun=$registered.LastRunTime; lastTaskResult=$registered.LastTaskResult
-        result=$result; observations=$evidence.observations})
+        result=$result; observations=$evidence.observations; recovery=$evidence.recovery})
     [pscustomobject]@{status='fixture-pass'; slot=$slot; evidence=$retained} | ConvertTo-Json
 }
 $registered.Enabled = $false

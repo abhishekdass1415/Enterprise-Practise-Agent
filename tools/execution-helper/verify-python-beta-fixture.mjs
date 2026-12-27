@@ -4,7 +4,7 @@ import {execFileSync, spawn} from 'node:child_process';
 import {createHash, generateKeyPairSync, randomUUID, sign, verify} from 'node:crypto';
 import {mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync} from 'node:fs';
 import net from 'node:net';
-import {release, tmpdir} from 'node:os';
+import {networkInterfaces, release, tmpdir} from 'node:os';
 import {dirname, join, parse, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {inspectAlphaRepository, readAlphaContext} from '../../dist/alpha-intake.js';
@@ -13,6 +13,7 @@ import {buildA2Proposal} from '../../dist/a2-proposal.js';
 import {resolveSetupPolicy} from '../../dist/a3-policy.js';
 import {configurationFingerprint} from '../../dist/model.js';
 import {previewPythonBeta} from '../../dist/python-beta-preview.js';
+import {inventoryPythonRuntime} from './python-beta-runtime.mjs';
 
 assert.equal(process.platform, 'win32');
 assert.equal(process.arch, 'x64');
@@ -28,6 +29,8 @@ const jobHost = join(tools, 'mxc-v1.0.1', 'job-host.exe');
 const hashBytes = bytes => createHash('sha256').update(bytes).digest('hex');
 const hash = path => hashBytes(readFileSync(path));
 const pythonDll = join(dirname(python), 'python312.dll');
+const runtime = inventoryPythonRuntime(python);
+assert.equal(runtime.sha256, 'c67796044555d394f1586631983df83ee52bd57e17f5a8eabc3f76e8d0aeaed1', 'Qualified Python runtime inventory changed');
 assert.equal(hash(python), '42ac541168e97dedb9aabd8be335539fc41c682e414b9e8d137b164fb68683b0');
 assert.equal(hash(pythonDll), 'e7890e38256f04ee0b55ac5276bbf3ac61392c3a3ce150bb5497b709803e17ce');
 assert.match(execFileSync(python, ['-I', '-B', '-S', '--version'], {encoding: 'utf8', timeout: 5000}), /^Python 3\.12\./);
@@ -40,10 +43,14 @@ assert.equal(probe.probes.baseContainerSupportsEnumeratePaths, true);
 const sid = execFileSync(join(system32, 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'], {encoding: 'utf8'})
   .match(/S-1-5-21(?:-\d{1,10}){4}/)?.[0];
 assert.ok(sid);
-const creation = execFileSync(join(system32, 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
-  ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${process.pid}).StartTime.ToFileTimeUtc().ToString()`],
-  {encoding: 'utf8', timeout: 10000, windowsHide: true}).trim();
-assert.match(creation, /^\d+$/);
+function creationTime(pid) {
+  const value = execFileSync(join(system32, 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${pid}).StartTime.ToFileTimeUtc().ToString()`],
+    {encoding: 'utf8', timeout: 10000, windowsHide: true}).trim();
+  assert.match(value, /^\d+$/);
+  return value;
+}
+const creation = creationTime(process.pid);
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'epa-beta-native-')));
 const checkout = join(root, 'checkout'), control = join(root, 'control');
@@ -56,23 +63,34 @@ writeFileSync(launcher, readFileSync(launcherSource), {flag: 'wx'});
 const reportFile = join(root, 'receipt.json');
 const published = {status: 'native-fixture-incomplete', scope: 'Disposable fixture, current Windows account, no scheduler provisioning',
   windows: release(), node: process.version, python: execFileSync(python, ['-I', '--version'], {encoding: 'utf8'}).trim(),
-  toolHashes: {python: hash(python), pythonDll: hash(pythonDll), launcher: hash(launcher), mxc: hash(mxc), jobHost: hash(jobHost)}, runs: []};
+  toolHashes: {python: hash(python), pythonDll: hash(pythonDll), launcher: hash(launcher), mxc: hash(mxc), jobHost: hash(jobHost)},
+  runtime, runs: []};
 const writeJson = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2), {flag: 'wx'});
 const git = (...args) => execFileSync('git', ['-c', 'core.autocrlf=false', ...args], {cwd: checkout});
 const canary = join(control, 'private-canary.txt');
 writeFileSync(canary, 'synthetic protected content\n', {flag: 'wx'});
-const address = '127.0.0.1';
-let connections = 0;
-const server = net.createServer(socket => { connections++; socket.end(); });
-server.on('error', () => {});
+const privateAddress = Object.values(networkInterfaces()).flat().find(entry => entry?.family === 'IPv4' && !entry.internal &&
+  /^(?:10\.|172\.(?:1[6-9]|2[0-9]|3[01])\.|192\.168\.)/.test(entry.address))?.address;
+const listeners = [];
 
 try {
-  await new Promise((done, reject) => { server.once('error', reject); server.listen(0, address, done); });
-  const port = server.address().port;
-  const positive = execFileSync(python, ['-I', '-B', '-S', '-c',
-    'from pathlib import Path; import socket, sys; assert Path(sys.argv[1]).read_bytes(); socket.create_connection(("127.0.0.1", int(sys.argv[2])), 2).close()',
-    canary, String(port)], {timeout: 5000});
-  assert.equal(positive.length, 0);
+  assert.ok(privateAddress, 'A host-assigned private IPv4 interface is required for the non-loopback control');
+  for (const [kind, address] of [['loopback', '127.0.0.1'], ['non-loopback', privateAddress]]) {
+    const listener = {kind, address, connections: 0, server: net.createServer(socket => {
+      listener.connections++;
+      socket.destroy();
+    })};
+    listeners.push(listener);
+    await new Promise((done, reject) => {
+      listener.server.once('error', reject);
+      listener.server.listen(0, address, done);
+    });
+    listener.port = listener.server.address().port;
+    const positive = execFileSync(python, ['-I', '-B', '-S', '-c',
+      'from pathlib import Path; import socket, sys; assert Path(sys.argv[1]).read_bytes(); socket.create_connection((sys.argv[2], int(sys.argv[3])), 2).close()',
+      canary, address, String(listener.port)], {timeout: 5000});
+    assert.equal(positive.length, 0);
+  }
   git('init', '-q');
   const source = join(checkout, 'sample.py');
   writeFileSync(source, 'VALUE = 0\n');
@@ -85,8 +103,8 @@ try {
     '        Path(os.environ["EPA_FIXTURE_RESULTS"], "test-started").write_text(str(os.getpid()))',
     '        with self.assertRaises((PermissionError, FileNotFoundError)):',
     `            Path(${JSON.stringify(canary)}).read_bytes()`,
-    '        with self.assertRaises(OSError):',
-    `            socket.create_connection(("${address}", ${port}), 1).close()`,
+    ...listeners.flatMap(({address, port}) => ['        with self.assertRaises(OSError):',
+      `            socket.create_connection(("${address}", ${port}), 1).close()`]),
     '        Path(os.environ["EPA_FIXTURE_RESULTS"], "boundary-checked").write_text("checked")',
     '        self.assertEqual(VALUE, 2)',
     '    def test_wait(self):',
@@ -102,7 +120,7 @@ try {
   writeFileSync(replacementPath, 'VALUE = 2\n');
   const profileFile = join(root, 'profile.json');
   writeJson(profileFile, {schema: 'windows-python-preview-profile-v1', profileId: 'native-fixture', workerSid: sid,
-    python: {path: python, sha256: hash(python)}, distributionSha256: hash(pythonDll),
+    python: {path: python, sha256: hash(python)}, distributionSha256: runtime.sha256,
     launcher: {path: launcher, sha256: hash(launcher)}, timeoutMs: 10000});
   const selectionFile = join(root, 'selection.json');
   const selection = {schema: 'windows-python-preview-selection-v1', publicInputs: true, paths: ['sample.py', 'test_sample.py'],
@@ -131,8 +149,14 @@ try {
   const quote = arg => '"' + arg.replace(/(\\+)$/g, '$1$1') + '"';
   const claim = requestId => writeJson(join(control, requestId + '.intent.json'), {requestId});
 
-  async function run(name, {report, snapshots}, phase, behavior) {
+  async function run(name, {report, snapshots}, phase, behavior, recoveryApproval) {
     const requestId = randomUUID();
+    if (name === 'fresh-after-recovery') {
+      assert.equal(recoveryApproval?.attempt, report.manifest.attempt);
+      assert.equal(recoveryApproval?.reviewSha256, report.reviewSha256);
+      assert.equal(recoveryApproval.inspectionSha256, hash(join(control, 'recovery-inspection.json')));
+      assert.deepEqual(recoveryApproval, JSON.parse(readFileSync(join(control, 'recovery-approval.json'), 'utf8')));
+    }
     claim(requestId);
     assert.throws(() => claim(requestId), {code: 'EEXIST'});
     const phaseRoot = join(root, name), temp = join(root, name + '-temp');
@@ -162,8 +186,16 @@ try {
     });
     const timeout = behavior === 'timeout' ? '4000' : '15000';
     const diagnostic = join(control, requestId + '.mxc.log');
+    const coordinator = behavior === 'controller-loss'
+      ? spawn(process.execPath, ['-e', 'setTimeout(() => {}, 25000)'], {stdio: 'ignore', windowsHide: true})
+      : null;
+    if (coordinator) await new Promise((done, reject) => {
+      coordinator.once('spawn', done);
+      coordinator.once('error', reject);
+    });
+    const ownerPid = coordinator?.pid ?? process.pid;
     const child = spawn(jobHost, [mxc, ['--debug', '--log-file', diagnostic, request].map(quote).join(' '),
-      root, timeout, String(process.pid), creation],
+      root, timeout, String(ownerPid), coordinator ? creationTime(ownerPid) : creation],
       {windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: {SystemRoot: system, WINDIR: system, TEMP: root, TMP: root}});
     let stdout = '', stderr = '';
     child.stdout.on('data', chunk => { stdout += chunk.toString(); });
@@ -178,12 +210,17 @@ try {
         return /^\d{1,10}$/.test(raw) ? Number(raw) : null;
       } catch { return null; }
     };
-    if (behavior === 'cancel' || behavior === 'timeout') {
+    if (behavior) {
       for (let n = 0; n < 140 && child.exitCode === null; n++) {
         if (fixturePid()) break;
         await new Promise(done => setTimeout(done, 25));
       }
       if (behavior === 'cancel' && fixturePid() && child.exitCode === null) child.stdin.write('cancel\n');
+      if (coordinator) {
+        const stopped = new Promise(done => coordinator.once('exit', done));
+        assert.ok(coordinator.kill(), 'Could not stop the disposable coordinator');
+        await stopped;
+      }
     }
     const code = await closed;
     const lifecycle = stdout.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
@@ -196,6 +233,7 @@ try {
     const observed = {name, requestId, attempt: report.manifest.attempt,
       manifestSha256: report.manifestSha256, reviewSha256: report.reviewSha256,
       phase, sourceSha256: hash(join(phaseRoot, 'sample.py')), code, lifecycle, stderr, diagnostic, replayDenied: true,
+      ...(recoveryApproval ? {recoveryApprovalSha256: hashBytes(JSON.stringify(recoveryApproval))} : {}),
       fixturePid: pid, fixtureStarted: pid !== null, fixtureProcessAbsent};
     if (!behavior) {
       try { observed.boundariesChecked = readFileSync(join(temp, 'boundary-checked'), 'utf8') === 'checked'; }
@@ -216,17 +254,36 @@ try {
   const after = await run('after', comparison, 'after');
   assert.deepEqual([before.code, after.code], [1, 0]);
   assert.ok(before.boundariesChecked && after.boundariesChecked && before.fixtureProcessAbsent && after.fixtureProcessAbsent);
-  assert.equal(connections, 1);
   const cancel = await run('cancel', previewPythonBeta({...inputs, selectionFile: waitSelection}), 'after', 'cancel');
   assert.ok(cancel.fixtureProcessAbsent && cancel.lifecycle.at(-1)?.cancelled && cancel.code === 130);
   const timeout = await run('timeout', previewPythonBeta({...inputs, selectionFile: waitSelection}), 'after', 'timeout');
   assert.ok(timeout.fixtureProcessAbsent && timeout.lifecycle.at(-1)?.timedOut && timeout.code === 124);
+  const interrupted = await run('controller-loss', previewPythonBeta({...inputs, selectionFile: waitSelection}), 'after', 'controller-loss');
+  assert.ok(interrupted.fixtureProcessAbsent && interrupted.lifecycle.at(-1)?.coordinatorExited && interrupted.code === 125);
+  assert.throws(() => claim(interrupted.requestId), {code: 'EEXIST'});
+  const observationPath = join(control, interrupted.requestId + '.observation.json');
+  const inspection = {outcome: 'interrupted-and-drained', requestId: interrupted.requestId, attempt: interrupted.attempt,
+    observationSha256: hash(observationPath), replayDenied: true};
+  const inspectionPath = join(control, 'recovery-inspection.json');
+  writeJson(inspectionPath, inspection);
+  const fresh = previewPythonBeta({...inputs, selectionFile});
+  assert.notEqual(fresh.report.manifest.attempt, interrupted.attempt);
+  await assert.rejects(run('fresh-after-recovery', fresh, 'after'), {code: 'ERR_ASSERTION'});
+  const recoveryApproval = {source: 'synthetic-fixture', attempt: fresh.report.manifest.attempt,
+    reviewSha256: fresh.report.reviewSha256, inspectionSha256: hash(inspectionPath)};
+  writeJson(join(control, 'recovery-approval.json'), recoveryApproval);
+  const recovered = await run('fresh-after-recovery', fresh, 'after', undefined, recoveryApproval);
+  assert.ok(recovered.code === 0 && recovered.boundariesChecked && recovered.fixtureProcessAbsent);
+  assert.ok(listeners.every(listener => listener.connections === 1), 'Unexpected connection from a contained phase');
+  published.network = listeners.map(({kind, connections}) => ({kind, uncontainedConnections: connections,
+    containedConnections: 0}));
+  published.recovery = {inspection, approval: recoveryApproval, unapprovedRetryDenied: true, freshRequest: recovered.requestId};
   published.status = 'native-fixture-components-passed';
 } catch (error) {
   published.reason = error.message;
   process.exitCode = 1;
 } finally {
-  server.close();
+  for (const {server} of listeners) server.close();
   writeJson(reportFile, published);
   console.log(JSON.stringify({reportFile, ...published}, null, 2));
 }
