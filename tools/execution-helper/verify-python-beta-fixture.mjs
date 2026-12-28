@@ -1,12 +1,13 @@
 // Native, synthetic qualification only. Accepts no checkout, source, or command input.
 import assert from 'node:assert/strict';
 import {execFileSync, spawn} from 'node:child_process';
-import {createHash, generateKeyPairSync, randomUUID, sign, verify} from 'node:crypto';
-import {mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync} from 'node:fs';
+import {createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID, sign, verify} from 'node:crypto';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync} from 'node:fs';
 import net from 'node:net';
 import {networkInterfaces, release, tmpdir} from 'node:os';
 import {dirname, join, parse, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {setTimeout as delay} from 'node:timers/promises';
 import {inspectAlphaRepository, readAlphaContext} from '../../dist/alpha-intake.js';
 import {AlphaStore} from '../../dist/alpha-store.js';
 import {buildA2Proposal} from '../../dist/a2-proposal.js';
@@ -26,6 +27,12 @@ assert.ok(system);
 const system32 = join(system, 'System32');
 const tools = dirname(fileURLToPath(import.meta.url));
 const launcherSource = join(tools, 'python-beta-unittest.py');
+const slot = process.env.EPA_BETA_INTERACTIVE_SLOT;
+if (slot) assert.match(slot, /^[12]$/);
+const program = resolve(tools, '..', '..');
+const evidenceKeyPath = join(program, 'fixture-evidence.pem');
+const approvalKeyPath = join(dirname(program), 'authority', 'fixture-approval.pem');
+const scheduled = slot ? JSON.parse(readFileSync(join(program, 'registration.json'), 'utf8')) : null;
 const mxc = join(tools, 'mxc-v1.0.1', 'extracted', 'x64', 'wxc-exec.exe');
 const jobHost = join(tools, 'mxc-v1.0.1', 'job-host.exe');
 const hashBytes = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -45,6 +52,7 @@ assert.equal(probe.probes.baseContainerSupportsEnumeratePaths, true);
 const sid = execFileSync(join(system32, 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'], {encoding: 'utf8'})
   .match(/S-1-5-21(?:-\d{1,10}){4}/)?.[0];
 assert.ok(sid);
+if (scheduled) assert.equal(scheduled.workerSid, sid);
 function creationTime(pid) {
   const value = execFileSync(join(system32, 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
     ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${pid}).StartTime.ToFileTimeUtc().ToString()`],
@@ -106,6 +114,8 @@ try {
     '        Path(os.environ["EPA_FIXTURE_RESULTS"], "test-started").write_text(str(os.getpid()))',
     '        with self.assertRaises((PermissionError, FileNotFoundError)):',
     `            Path(${JSON.stringify(canary)}).read_bytes()`,
+    ...(scheduled ? ['        with self.assertRaises((PermissionError, FileNotFoundError)):',
+      `            Path(${JSON.stringify(evidenceKeyPath)}).read_bytes()`] : []),
     ...listeners.flatMap(({address, port}) => ['        with self.assertRaises(OSError):',
       `            socket.create_connection(("${address}", ${port}), 1).close()`]),
     '        Path(os.environ["EPA_FIXTURE_RESULTS"], "boundary-checked").write_text("checked")',
@@ -147,16 +157,40 @@ try {
     events = store.inspect(task).events;
   } finally { store.close(); }
   const inputs = {repository: checkout, task, events, model, profileFile, currentPolicy: () => policy};
-  const keys = generateKeyPairSync('ed25519');
-  const approvalKeys = generateKeyPairSync('ed25519');
+  const pins = scheduled ? JSON.parse(readFileSync(join(program, 'fixture-public-keys.json'), 'utf8')) : null;
+  const evidencePrivate = scheduled ? createPrivateKey(readFileSync(evidenceKeyPath)) : null;
+  const keys = evidencePrivate ? {privateKey: evidencePrivate, publicKey: createPublicKey(evidencePrivate)} : generateKeyPairSync('ed25519');
+  const approvalKeys = pins ? {publicKey: createPublicKey(pins.approval)} : generateKeyPairSync('ed25519');
+  if (pins) assert.equal(keys.publicKey.export({type: 'spki', format: 'pem'}), pins.evidence);
   ledger = new FixtureApprovalLedger(join(control, 'approvals.sqlite'), {
-    approvalKey: approvalKeys.publicKey, observationKey: keys.publicKey, operatorSid: sid, workerSid: sid,
+    approvalKey: approvalKeys.publicKey, observationKey: keys.publicKey, operatorSid: scheduled?.ownerSid ?? sid, workerSid: sid,
   });
+  published.operatorMode = scheduled ? 'interactive-fixture-owner' : 'synthetic-fixture';
   published.observationPublicKey = keys.publicKey.export({type: 'spki', format: 'pem'});
   published.fixtureApprovalPublicKey = approvalKeys.publicKey.export({type: 'spki', format: 'pem'});
   published.comparisons = [];
   const quote = arg => '"' + arg.replace(/(\\+)$/g, '$1$1') + '"';
   const claim = requestId => writeJson(join(control, requestId + '.intent.json'), {requestId});
+  async function approve(stage, report, recoveryApproval) {
+    const recoveryApprovalSha256 = recoveryApproval && hashBytes(JSON.stringify(recoveryApproval));
+    const scope = fixtureReviewScope(report, sid, recoveryApprovalSha256);
+    if (!scheduled) return approveFixtureReview(scope, sid, report.reviewSha256, approvalKeys.privateKey);
+    const work = join(dirname(program), `run-${slot}`);
+    assert.equal(dirname(root).toLowerCase(), work.toLowerCase());
+    const slotApproval = JSON.parse(readFileSync(join(program, `approval-${slot}.json`), 'utf8'));
+    const path = join(work, `review-${stage}.json`);
+    writeJson(path + '.pending', {stage, slotApprovalId: slotApproval.id, report, recoveryApprovalSha256});
+    renameSync(path + '.pending', path);
+    const decision = join(program, `confirmation-${slot}-${stage}.json`);
+    const deadline = Date.now() + 200_000;
+    while (!existsSync(decision)) {
+      if (Date.now() >= deadline) throw new Error('Interactive fixture approval timed out');
+      await delay(200);
+    }
+    const receipt = JSON.parse(readFileSync(decision, 'utf8'));
+    assert.deepEqual(receipt.body.scope, scope);
+    return receipt;
+  }
 
   async function run(name, {report, snapshots}, phase, behavior, recoveryApproval, approved, selectedFile = selectionFile) {
     const requestId = randomUUID();
@@ -183,7 +217,7 @@ try {
         env: [`SystemRoot=${system}`, `WINDIR=${system}`, `TEMP=${temp}`, `TMP=${temp}`, `LOCALAPPDATA=${temp}`,
           `EPA_FIXTURE_RESULTS=${temp}`]},
       filesystem: {readonlyPaths: [phaseRoot, dirname(python), runnerDirectory, system32, join(system, 'WinSxS')],
-        readwritePaths: [temp], deniedPaths: [checkout, control]},
+        readwritePaths: [temp], deniedPaths: [checkout, control, ...(scheduled ? [evidenceKeyPath, approvalKeyPath] : [])]},
       processContainer: {capabilities: ['registryRead'], filesystem: {enumeratePaths: [...new Set(
         [root, parse(root).root, system, ...[dirname(python), dirname(launcher), root].flatMap(path => {
           const parents = [];
@@ -277,9 +311,7 @@ try {
     return {observed, verified: {intent, record}};
   }
   async function compare(comparison, beforeName, afterName, recoveryApproval) {
-    const scope = fixtureReviewScope(comparison.report, sid, recoveryApproval && hashBytes(JSON.stringify(recoveryApproval)));
-    // Explicit fixture operator decision. This key and receipt are scoped to this disposable harness.
-    const receipt = approveFixtureReview(scope, sid, comparison.report.reviewSha256, approvalKeys.privateKey);
+    const receipt = await approve(recoveryApproval ? 'recovery' : 'comparison', comparison.report, recoveryApproval);
     const before = await run(beforeName, comparison, 'before', undefined, recoveryApproval, receipt);
     const after = await run(afterName, comparison, 'after', undefined, recoveryApproval, receipt);
     const record = {receipt, before: before.verified, after: after.verified};
@@ -299,8 +331,7 @@ try {
   const timeout = await run('timeout', previewPythonBeta({...inputs, selectionFile: waitSelection}), 'after', 'timeout');
   assert.ok(timeout.fixtureProcessAbsent && timeout.lifecycle.at(-1)?.timedOut && timeout.code === 124);
   const lossReview = previewPythonBeta({...inputs, selectionFile: waitSelection});
-  const lossScope = fixtureReviewScope(lossReview.report, sid);
-  const lossApproval = approveFixtureReview(lossScope, sid, lossReview.report.reviewSha256, approvalKeys.privateKey);
+  const lossApproval = await approve('controller-loss', lossReview.report);
   const loss = await run('controller-loss', lossReview, 'before', 'controller-loss', undefined, lossApproval, waitSelection);
   const interrupted = loss.observed;
   assert.ok(interrupted.fixtureProcessAbsent && interrupted.lifecycle.at(-1)?.coordinatorExited && interrupted.code === 125);

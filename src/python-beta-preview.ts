@@ -25,6 +25,13 @@ function canonical(value: unknown): string {
   return JSON.stringify(value);
 }
 const fingerprint = (value: unknown) => hash(canonical(value));
+export function verifyPythonBetaReview<T extends {edit: {diffSha256: string}}>(
+  report: {manifest: T; manifestSha256: string; reviewSha256: string; diff: string},
+) {
+  return report.manifest.edit.diffSha256 === hash(report.diff) &&
+    report.manifestSha256 === fingerprint(report.manifest) &&
+    report.reviewSha256 === fingerprint({manifestSha256: report.manifestSha256, diffSha256: report.manifest.edit.diffSha256});
+}
 const samePath = (left: string, right: string) =>
   process.platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right;
 

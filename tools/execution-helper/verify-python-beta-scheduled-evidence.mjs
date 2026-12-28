@@ -9,14 +9,26 @@ const bundle = dirname(dirname(fileURLToPath(import.meta.url)));
 const slot = process.argv[2];
 assert.match(slot ?? '', /^[12]$/);
 const work = join(bundle, 'run-' + slot);
-function read(path) {
+function read(path, limit = 128 * 1024) {
   assert.equal(realpathSync(path).toLowerCase(), path.toLowerCase());
   const entry = lstatSync(path);
-  assert.ok(entry.isFile() && entry.nlink === 1 && entry.size < 128 * 1024);
+  assert.ok(entry.isFile() && entry.nlink === 1 && entry.size <= limit);
   return JSON.parse(readFileSync(path, 'utf8'));
 }
 const result = read(join(work, 'result.json'));
 const {native} = result;
+const program = dirname(fileURLToPath(import.meta.url));
+const registrationPath = join(program, 'registration.json');
+const registration = native.operatorMode === 'interactive-fixture-owner' ? read(registrationPath, 1024 * 1024) : null;
+const pins = registration && read(join(program, 'fixture-public-keys.json'));
+if (registration) {
+  const slotApproval = read(join(program, `approval-${slot}.json`));
+  assert.equal(slotApproval.id, result.approvalId);
+  assert.equal(registration.preflightVersion, 3);
+  assert.equal(result.workerSid, registration.workerSid);
+  assert.equal(native.observationPublicKey, pins.evidence);
+  assert.equal(native.fixtureApprovalPublicKey, pins.approval);
+}
 const fixture = dirname(native.reportFile);
 assert.equal(dirname(fixture).toLowerCase(), work.toLowerCase());
 assert.match(fixture.slice(work.length + 1), /^epa-beta-native-[a-z0-9]+$/i);
@@ -60,6 +72,11 @@ assert.deepEqual(native.network, ['loopback', 'non-loopback'].map(kind =>
   ({kind, uncontainedConnections: 1, containedConnections: 0})));
 const approvalKey = createPublicKey(native.fixtureApprovalPublicKey);
 assert.equal(approvalKey.asymmetricKeyType, 'ed25519');
+function checkOperator(stage, receipt) {
+  if (!registration) return;
+  assert.equal(receipt.body.operatorSid, registration.ownerSid);
+  assert.deepEqual(receipt, read(join(program, `confirmation-${slot}-${stage}.json`)));
+}
 const interruptedPath = join(control, 'interrupted-intent.json');
 const interruptedLedger = read(interruptedPath);
 assert.equal(sha256(readFileSync(interruptedPath)), inspection.ledgerObservationSha256);
@@ -67,6 +84,7 @@ assert.equal(interruptedLedger.intent.request, interrupted.requestId);
 assert.equal(interruptedLedger.intent.scope.attempt, interrupted.attempt);
 assert.equal(interruptedLedger.intent.approval, fixtureDigest(interruptedLedger.receipt));
 assert.deepEqual(interruptedLedger.intent.scope, interruptedLedger.receipt.body.scope);
+checkOperator('controller-loss', interruptedLedger.receipt);
 assert.ok(verify(null, Buffer.from(JSON.stringify(interruptedLedger.receipt.body)), approvalKey,
   Buffer.from(interruptedLedger.receipt.signature, 'base64')));
 verifyFixtureCoordinatorLoss(interruptedLedger.record, interruptedLedger.intent, key);
@@ -78,6 +96,7 @@ const comparisons = native.comparisons.map(({attempt, evidence, sha256: expected
   const record = read(file);
   assert.equal(sha256(readFileSync(file)), expected);
   assert.equal(record.receipt.body.scope.attempt, attempt);
+  checkOperator(index === 1 ? 'recovery' : 'comparison', record.receipt);
   assert.equal(verifyFixtureComparison({...record, approvalKey, observationKey: key}), 'verified');
   for (const {intent, record: phase} of [record.before, record.after]) {
     const raw = observations.find(({observed}) => observed.requestId === intent.request)?.observed;

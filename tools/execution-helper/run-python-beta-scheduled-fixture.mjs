@@ -25,6 +25,12 @@ for (const [name, digest] of Object.entries(receipt.files)) {
 }
 assert.throws(() => readFileSync(join(bundle, 'authority', 'owner-canary.txt')),
   error => ['EACCES', 'EPERM'].includes(error.code), 'Owner-only canary must be access denied');
+assert.throws(() => readFileSync(join(bundle, 'authority', 'fixture-approval.pem')),
+  error => ['EACCES', 'EPERM'].includes(error.code), 'Worker must not read the owner approval key');
+assert.throws(() => {
+  const fd = openSync(join(program, 'fixture-evidence.pem'), 'r+');
+  closeSync(fd);
+}, error => ['EACCES', 'EPERM'].includes(error.code), 'Worker must not modify the evidence key');
 const runtime = inventoryPythonRuntime(join(program, 'python', 'python.exe'));
 assert.deepEqual(runtime, receipt.runtime, 'Protected fixture Python runtime changed');
 
@@ -37,7 +43,8 @@ if (!existsSync(preflightResult)) {
   assert.ok(Date.parse(preflight.expiresAt) > Date.now(), 'Fixture preflight expired');
   assert.ok([1, 2].every(slot => !existsSync(join(program, `approval-${slot}.json`))), 'Preflight must precede approval');
   writeFileSync(preflightResult, JSON.stringify({
-    preflightId: preflight.id, workerSid: receipt.workerSid, ownerCanaryDenied: true, executionStarted: false, runtime,
+    preflightId: preflight.id, workerSid: receipt.workerSid, ownerCanaryDenied: true,
+    approvalKeyDenied: true, evidenceKeyWriteDenied: true, executionStarted: false, runtime,
   }), {flag: 'wx'});
 } else {
   assert.equal(read(preflightResult).preflightId, preflight.id);
@@ -59,10 +66,10 @@ function run() {
     try { writeFileSync(file, JSON.stringify(approval)); fsyncSync(file); } finally { closeSync(file); }
     const runner = join(program, 'tools', 'execution-helper', 'verify-python-beta-fixture.mjs');
     const result = spawnSync(process.execPath, ['--no-global-search-paths', runner, join(program, 'python', 'python.exe')], {
-      cwd: program, encoding: 'utf8', timeout: 160000, maxBuffer: 1024 * 1024, windowsHide: true,
+      cwd: program, encoding: 'utf8', timeout: 780000, maxBuffer: 1024 * 1024, windowsHide: true,
       env: {SystemRoot: systemRoot, WINDIR: systemRoot, PATH: `C:\\Program Files\\Git\\cmd;${system}`,
         TEMP: work, TMP: work, LOCALAPPDATA: process.env.LOCALAPPDATA,
-        GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: 'NUL'},
+        GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: 'NUL', EPA_BETA_INTERACTIVE_SLOT: String(slot)},
     });
     let native;
     try { native = JSON.parse(result.stdout); }

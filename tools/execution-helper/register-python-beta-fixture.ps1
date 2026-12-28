@@ -14,6 +14,9 @@ if (![Environment]::Is64BitProcess -or
     !([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Run from the owner account in elevated 64-bit Windows PowerShell'
 }
+if ($Run -and ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected)) {
+    throw 'Run the interactive fixture in an elevated console with keyboard input'
+}
 $worker = Get-LocalUser -Name AgentUser
 $administrators = Get-LocalGroup -SID 'S-1-5-32-544'
 if (!$worker.Enabled -or $worker.SID.Value -eq $owner -or
@@ -53,6 +56,19 @@ function Write-NewJson([string]$path, $value) {
 function Assert-Physical([string]$path) {
     $item = Get-Item -LiteralPath $path -Force
     if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Reparse path refused: $path" }
+}
+
+function Invoke-FixtureNode([string]$script, [string]$mode, [string]$value) {
+    $savedNodeOptions = $env:NODE_OPTIONS
+    $savedNodePath = $env:NODE_PATH
+    try {
+        $env:NODE_OPTIONS = $null
+        $env:NODE_PATH = $null
+        & 'C:\Program Files\nodejs\node.exe' --no-global-search-paths $script $mode $value
+    } finally {
+        $env:NODE_OPTIONS = $savedNodeOptions
+        $env:NODE_PATH = $savedNodePath
+    }
 }
 
 function Assert-FixtureAcl([string]$path, [string]$workerRights, [switch]$AllowInheritedProgram) {
@@ -142,6 +158,10 @@ if ($Provision) {
         'exit /b %ERRORLEVEL%'
     ))
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'verify-python-beta-scheduled-evidence.mjs') -Destination $program
+    $operatorHelper = Join-Path $program 'python-beta-operator.mjs'
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'python-beta-operator.mjs') -Destination $program
+    Invoke-FixtureNode $operatorHelper 'provision' $owner
+    if ($LASTEXITCODE -ne 0) { throw 'Fixture key provisioning failed' }
     Copy-Item -LiteralPath (Join-Path $helpers 'job-host.exe') -Destination $native
     Copy-Item -LiteralPath (Join-Path $helpers 'extracted\x64\wxc-exec.exe') -Destination (Join-Path $native 'extracted\x64')
     foreach ($item in @('python.exe','python3.dll','python312.dll','vcruntime140.dll','vcruntime140_1.dll','DLLs','LICENSE.txt')) {
@@ -162,10 +182,10 @@ if ($Provision) {
     $task = "EnterpriseAgentPythonBeta-$nonce"
     $arguments = '/d /s /v:off /c ""' + (Join-Path $program 'launch-fixture.cmd') + '""'
     $registration = [ordered]@{bundle=$Bundle; task=$task; ownerSid=$owner; workerSid=$workerSid
-        executable=$commandHost; arguments=$arguments; files=$files; preflightVersion=2; runtime=$runtime}
+        executable=$commandHost; arguments=$arguments; files=$files; preflightVersion=3; runtime=$runtime}
     Write-NewJson (Join-Path $program 'registration.json') $registration
     $definition = $service.NewTask(0)
-    $definition.RegistrationInfo.Description = 'Disposable Python beta fixture. Two explicitly approved synthetic runs.'
+    $definition.RegistrationInfo.Description = 'Disposable Python beta fixture. Interactive exact-review approvals required.'
     $definition.Principal.UserId = $workerSid
     $definition.Principal.LogonType = 3
     $definition.Principal.RunLevel = 0
@@ -173,7 +193,7 @@ if ($Provision) {
     $definition.Settings.AllowDemandStart = $true
     $definition.Settings.StartWhenAvailable = $false
     $definition.Settings.MultipleInstances = 2
-    $definition.Settings.ExecutionTimeLimit = 'PT3M'
+    $definition.Settings.ExecutionTimeLimit = 'PT15M'
     $definition.Settings.DisallowStartIfOnBatteries = $false
     $definition.Settings.StopIfGoingOnBatteries = $false
     $action = $definition.Actions.Create(0)
@@ -201,8 +221,8 @@ $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
 if ($receipt.task -cne $task -or $receipt.bundle -cne $Bundle -or $receipt.ownerSid -ne $owner -or $receipt.workerSid -ne $workerSid) {
     throw 'Fixture registration receipt changed'
 }
-if ($receipt.executable -cne $commandHost -or $receipt.preflightVersion -ne 2) {
-    throw 'This fixture lacks the startup preflight. Preserve its records and provision a fresh fixture.'
+if ($receipt.executable -cne $commandHost -or $receipt.preflightVersion -ne 3) {
+    throw 'This fixture lacks protected interactive approval. Preserve its records and provision a fresh fixture.'
 }
 $registered = $folder.GetTask($task)
 $definition = $registered.Definition
@@ -212,7 +232,7 @@ if ($principalSid -notmatch '^S-1-') {
 }
 if ($definition.Actions.Count -ne 1 -or $definition.Triggers.Count -ne 0 -or
     $principalSid -ne $workerSid -or $definition.Principal.LogonType -ne 3 -or $definition.Principal.RunLevel -ne 0 -or
-    $definition.Settings.MultipleInstances -ne 2 -or $definition.Settings.ExecutionTimeLimit -ne 'PT3M' -or
+    $definition.Settings.MultipleInstances -ne 2 -or $definition.Settings.ExecutionTimeLimit -ne 'PT15M' -or
     $definition.Actions.Item(1).Path -cne $commandHost -or $definition.Actions.Item(1).Arguments -cne $receipt.arguments -or
     $definition.Actions.Item(1).WorkingDirectory -cne $program -or !$registered.Enabled -or @($registered.GetInstances(0)).Count) {
     throw 'Fixture task identity changed or task is unavailable'
@@ -240,14 +260,29 @@ if ($Inspect) {
         verifiedStartup=$preflight; started=$false} | ConvertTo-Json -Depth 4
     return
 }
-function Start-FixtureTask([string]$stage) {
+function Start-FixtureTask([string]$stage, [int]$approvalSlot = 0) {
     $before = $folder.GetTask($task)
     if ($before.State -ne 3 -or @($before.GetInstances(0)).Count) { throw 'Fixture task is not idle' }
     $lastRun = $before.LastRunTime
     # Task Scheduler timestamps have one-second resolution.
     while ((Get-Date) - $lastRun -lt [timespan]::FromSeconds(2)) { Start-Sleep -Milliseconds 250 }
     $null = $before.Run($null)
-    $deadline = [datetimeoffset]::UtcNow.AddMinutes(4)
+    $deadline = [datetimeoffset]::UtcNow.AddMinutes(16)
+    if ($approvalSlot) {
+        $helper = Join-Path $program 'python-beta-operator.mjs'
+        $savedNodeOptions = $env:NODE_OPTIONS
+        $savedNodePath = $env:NODE_PATH
+        try {
+            $env:NODE_OPTIONS = $null
+            $env:NODE_PATH = $null
+            $arguments = '--no-global-search-paths "' + $helper + '" confirm ' + $approvalSlot
+            $operator = Start-Process -FilePath 'C:\Program Files\nodejs\node.exe' -NoNewWindow -Wait -PassThru -ArgumentList $arguments
+            if ($operator.ExitCode -ne 0) { throw 'Interactive fixture approval stopped. Preserve the bundle and allow the worker to exit.' }
+        } finally {
+            $env:NODE_OPTIONS = $savedNodeOptions
+            $env:NODE_PATH = $savedNodePath
+        }
+    }
     do {
         Start-Sleep -Milliseconds 300
         $observed = $folder.GetTask($task)
@@ -273,7 +308,8 @@ if (!(Test-Path -LiteralPath $preflightRecord)) {
     Assert-Physical $preflightResult
     $observed = Get-Content -LiteralPath $preflightResult -Raw | ConvertFrom-Json
     if ($observed.preflightId -ne $preflight.id -or $observed.workerSid -ne $workerSid -or
-        $observed.ownerCanaryDenied -ne $true -or $observed.executionStarted -ne $false -or
+        $observed.ownerCanaryDenied -ne $true -or $observed.approvalKeyDenied -ne $true -or
+        $observed.evidenceKeyWriteDenied -ne $true -or $observed.executionStarted -ne $false -or
         $observed.runtime.sha256 -ne $receipt.runtime.sha256) {
         throw 'Scheduled startup preflight receipt did not match'
     }
@@ -290,7 +326,7 @@ foreach ($slot in 1,2) {
     $approval = [ordered]@{id=[guid]::NewGuid().ToString('N'); slot=$slot
         registrationSha256=(Get-FileHash -LiteralPath $receiptPath).Hash; expiresAt=[datetimeoffset]::UtcNow.AddMinutes(3).ToString('o')}
     Write-NewJson $approvalPath $approval
-    $registered = Start-FixtureTask "fixture slot $slot"
+    $registered = Start-FixtureTask "fixture slot $slot" $slot
     $node = 'C:\Program Files\nodejs\node.exe'
     $ownerVerifier = Join-Path $program 'verify-python-beta-scheduled-evidence.mjs'
     $savedNodeOptions = $env:NODE_OPTIONS
@@ -308,6 +344,7 @@ foreach ($slot in 1,2) {
     $result = $evidence.result
     if ($result.approvalId -ne $approval.id -or $result.slot -ne $slot -or $result.workerSid -ne $workerSid -or
         $result.ownerCanaryDenied -ne $true -or $result.exit -ne 0 -or $result.native.status -ne 'native-fixture-components-passed' -or
+        $result.native.operatorMode -ne 'interactive-fixture-owner' -or
         (@($result.native.runs | ForEach-Object code) -join ',') -ne '1,0,130,124,125,1,0' -or
         $result.native.runtime.sha256 -ne $receipt.runtime.sha256 -or
         @($result.native.runs | Where-Object { !$_.replayDenied -or !$_.fixtureProcessAbsent -or $_.lifecycle[-1].activeProcesses -ne 0 }).Count) {

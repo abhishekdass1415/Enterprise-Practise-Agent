@@ -11,7 +11,7 @@ import { buildA2Proposal } from '../src/a2-proposal.js';
 import { resolveSetupPolicy } from '../src/a3-policy.js';
 import { readAlphaPreviewEvents } from '../src/evidence-lifecycle.js';
 import { configurationFingerprint, type ModelConfiguration } from '../src/model.js';
-import { previewPythonBeta } from '../src/python-beta-preview.js';
+import { previewPythonBeta, verifyPythonBetaReview } from '../src/python-beta-preview.js';
 
 test('beta previews an exact approved edit against a bounded dirty snapshot without starting a worker', t => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'python-beta-test-')));
@@ -80,6 +80,9 @@ test('beta previews an exact approved edit against a bounded dirty snapshot with
     model, currentPolicy: () => policy};
   const preview = previewPythonBeta(input);
   const {report, snapshots} = preview;
+  assert.equal(verifyPythonBetaReview(report), true);
+  assert.equal(verifyPythonBetaReview({...report, diff: report.diff + 'changed'}), false);
+  assert.equal(verifyPythonBetaReview({...report, manifest: {...report.manifest, policy: 'f'.repeat(64)}}), false);
   assert.equal(report.executionGranted, false);
   assert.equal(report.profileQualification, 'unverified');
   assert.deepEqual(report.manifest.check.argv, ['-I', '-B', '-S', profile.launcher.path, '.', selection.selector]);
